@@ -1,8 +1,12 @@
 name: Update calendar
 
 on:
+  # GitHub delays (and sometimes drops) runs scheduled at the top of the hour,
+  # so these use odd minutes, with two later runs as a backup. Times are UTC.
   schedule:
-    - cron: "0 21 * * *"   # 06:00 KST (UTC+9) every day. GitHub may start it a little late.
+    - cron: "17 20 * * *"   # 05:17 KST
+    - cron: "47 22 * * *"   # 07:47 KST (backup)
+    - cron: "37 2 * * *"    # 11:37 KST (backup)
   workflow_dispatch:       # "Run workflow" button for a manual update
   push:
     branches: [main]
