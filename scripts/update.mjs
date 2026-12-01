@@ -354,6 +354,11 @@ function pageData(g, names) {
   return c
 }
 
+function imageUrl(u) {
+  const s = String(u ?? "").trim()
+  return /^https?:\/\//.test(s) ? s.replace(/^http:/, "https:") : ""
+}
+
 // Region group: "cap" = 서울/수도권 (서울·경기·인천), "etc" = other regions, null = unknown
 function areaOf(regionName) {
   const r = String(regionName ?? "").trim()
@@ -376,6 +381,9 @@ function baseEvent(g, genre, names, onWorld) {
     nameKo: onWorld ? (c?.n || listName) : (HANGUL.test(listName) || !c?.n ? listName : c.n),
     venueKo: c?.v || (g.placeName ?? "").trim(),
     sales: c?.s?.length ? c.s : undefined,
+    // Poster images on NOL's image server: a small one for list thumbnails, a larger fallback
+    thumb: imageUrl(g.goodsSmallImageUrl) || undefined,
+    poster: imageUrl(g.posterImageUrl) || imageUrl(g.goodsLargeImageUrl) || undefined,
     region: String(g.regionName ?? "").trim() || undefined,
     area: areaOf(g.regionName) || undefined,
     time: (c?.pt && shortenDates(tidyTime(c.pt), (Date.parse(g.playEndDate) - Date.parse(g.playStartDate)) / 864e5 > 14)) || undefined,
