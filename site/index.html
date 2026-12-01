@@ -247,6 +247,7 @@ details.grp .list { margin-top: 8px; }
 .gsec { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
 .gsec::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 .gsec span { color: var(--ink-2); font-weight: 500; }
+.gsec.major::before { background: var(--accent); border-radius: 50%; }
 .item .when { margin: 2px 0 0; font-size: 13px; color: var(--ink-2); }
 .item .when b { font-weight: 600; color: var(--ink); margin-right: 6px; }
 .item .when.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -595,6 +596,34 @@ footer p { margin: 0 0 6px; }
       ' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '';
     return '<div class="thumb" aria-hidden="true">' + (img || '<span>' + esc(label) + '</span>') + '</div>';
   }
+  // Major venues, biggest first. Names on NOL come in Korean or English, so both are matched.
+  var MAJOR_VENUES = [
+    /KSPO\s*DOME|체조경기장/i,
+    /고척|Gocheok/i,
+    /서울월드컵경기장|상암월드컵|Seoul World Cup Stadium/i,
+    /잠실|Jamsil/i,
+    /인스파이어|INSPIRE/i,
+    /킨텍스|KINTEX/i,
+    /고양종합운동장|고양체육관|Goyang (Stadium|Gymnasium)/i,
+    /올림픽홀|Olympic Hall/i,
+    /핸드볼경기장|티켓링크 라이브 아레나|Handball|Ticketlink Live Arena/i,
+    /장충체육관|Jangchung/i,
+    /우리금융아트홀|Woori Financial Art Hall/i,
+    /블루스퀘어|BLUE\s*SQUARE/i,
+    /샤롯데|Charlotte/i,
+    /예술의전당|Seoul Arts Center/i,
+    /세종문화회관|Sejong Center/i,
+    /코엑스|COEX/i,
+    /벡스코|BEXCO/i,
+    /엑스코|EXCO\b/i,
+    /드림씨어터|Dream Theat/i
+  ];
+  // Index in MAJOR_VENUES, or MAJOR_VENUES.length when the venue isn't a major one
+  function venueRank(e) {
+    var v = (e.venue || '') + ' ' + (e.wvenue || '');
+    for (var i = 0; i < MAJOR_VENUES.length; i++) if (MAJOR_VENUES[i].test(v)) return i;
+    return MAJOR_VENUES.length;
+  }
   function itemHTML(e, withJump) {
     var acts = linksHTML(e);
     if (withJump) acts += '<button type="button" class="jump" data-jump="' + e.start + '">달력에서 보기</button>';
@@ -701,8 +730,20 @@ footer p { margin: 0 0 6px; }
       }
       if (evs.length) {
         html += '<h3 class="sec">이날 일정</h3>';
+        // Shows at major venues first (bigger venues first, then by start time), the rest by genre
+        var major = evs.filter(function (e) { return venueRank(e) < MAJOR_VENUES.length; });
+        major.sort(function (a, b) {
+          var r = venueRank(a) - venueRank(b);
+          if (r) return r;
+          var x = startMinute(a, state.selected), y = startMinute(b, state.selected);
+          return (x === null ? 9999 : x) - (y === null ? 9999 : y);
+        });
+        if (major.length) {
+          html += '<h4 class="gsec major">주요 공연장 <span>' + major.length + '</span></h4>' +
+            '<div class="list">' + major.map(function (e) { return itemHTML(e); }).join('') + '</div>';
+        }
         var groups = [];
-        evs.forEach(function (e) {
+        evs.filter(function (e) { return major.indexOf(e) === -1; }).forEach(function (e) {
           var last = groups[groups.length - 1];
           if (last && last.genre === e.genre) last.items.push(e); else groups.push({ genre: e.genre, items: [e] });
         });
