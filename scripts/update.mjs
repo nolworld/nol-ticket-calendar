@@ -276,6 +276,18 @@ const BLOCKED = new Set([403, 429, 503, 0])
 
 // Reads product pages that are due, slowly, and updates the cache in place.
 // Order: ticket open coming up (presales matter most) -> NOL World -> the rest.
+const nowKst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ")
+
+// NOL removes a presale from the product page once it is over, so presale rounds
+// that already started are kept from earlier reads even when the page no longer shows them.
+function mergeSales(oldS, newS) {
+  const out = Array.isArray(newS) ? [...newS] : []
+  const now = nowKst()
+  const has = (x) => out.some((y) => y.label === x.label && y.start === x.start)
+  for (const x of Array.isArray(oldS) ? oldS : []) if (x && x.start && x.start <= now && !has(x)) out.push(x)
+  return out.sort((a, b) => a.start.localeCompare(b.start))
+}
+
 async function updateProducts(goods, worldCodes, sportsCodes, cache) {
   const now = Date.now()
   const recent = new Date(now + 9 * 3600e3 - 2 * 864e5).toISOString().slice(0, 16).replace("T", " ") // KST, 2 days ago
@@ -311,7 +323,7 @@ async function updateProducts(goods, worldCodes, sportsCodes, cache) {
         r = await fetchProduct(code)
       }
       if (r.data) {
-        cache[code] = { ...r.data, t: Date.now() }
+        cache[code] = { ...r.data, s: mergeSales(cache[code]?.s, r.data.s), t: Date.now() }
         stats.read++
         blockedInRow = 0
       } else {
@@ -419,6 +431,35 @@ async function backfillFromHistory(repo, keep) {
   return { events: [...found.values()], complete: commits.length > 0 && ok === commits.length }
 }
 
+// One-time: presale rounds that disappeared from product pages before mergeSales
+// existed are recovered from recent daily snapshots in the repository history.
+async function restoreSalesFromHistory(repo, cache) {
+  const headers = { "user-agent": UA, accept: "application/vnd.github+json" }
+  const res = await fetch(`https://api.github.com/repos/${repo}/commits?path=site/events.json&per_page=30`, { headers, signal: AbortSignal.timeout(20_000) })
+  if (!res.ok) throw new Error(`commit list: HTTP ${res.status}`)
+  const commits = await res.json()
+  let recovered = 0, read = 0
+  for (const c of commits) {
+    try {
+      const r = await fetch(`https://raw.githubusercontent.com/${repo}/${c.sha}/site/events.json`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(20_000) })
+      if (!r.ok) continue
+      const snap = await r.json()
+      read++
+      for (const e of snap.events || []) {
+        const entry = cache[e.id]
+        if (!entry || Array.isArray(entry) || !Array.isArray(e.sales) || !e.sales.length) continue
+        const before = (entry.s || []).length
+        entry.s = mergeSales(entry.s, e.sales)
+        recovered += entry.s.length - before
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  if (!read) throw new Error("no snapshots could be read")
+  console.log(`Presale recovery: ${read}/${commits.length} snapshots read, ${recovered} presale rounds recovered`)
+  return recovered
+}
+
 async function main() {
   const started = Date.now()
   const jobs = GENRES.flatMap((genre) => Object.keys(SCOPES).map((scope) => ({ genre, scope })))
@@ -433,6 +474,17 @@ async function main() {
   const sportsCodes = new Set()
   jobs.forEach((job, i) => { if (job.genre === "SPORTS") for (const g of results[i]) sportsCodes.add(g.goodsCode) })
   const lookup = await updateProducts(all, worldCodes, sportsCodes, names)
+  let prevMeta = {}
+  try { prevMeta = JSON.parse(fs.readFileSync(OUT, "utf8")) } catch {}
+  let salesRestored = !!prevMeta.salesRestored, salesRecovered = 0
+  if (!salesRestored && process.env.GITHUB_REPOSITORY) {
+    try {
+      salesRecovered = await restoreSalesFromHistory(process.env.GITHUB_REPOSITORY, names)
+      salesRestored = true
+    } catch (err) {
+      console.error("Presale history recovery failed, will retry next run:", err)
+    }
+  }
   const live = new Set(codes)
   for (const code of Object.keys(names)) if (!live.has(code)) delete names[code]
 
@@ -500,10 +552,11 @@ async function main() {
     `${e.id} ${e.start} ${e.nameKo.slice(0, 40)} | ` + e.sales.map((x) => x.label + (x.kind ? ` (분류: ${x.kind})` : "")).join(", "))
   const pages = { ...lookup, cached, total: codes.length, withPresale: presales.length, archived, presales }
   pages.restored = restored
+  pages.salesRecovered = salesRecovered
   const regions = {}
   for (const e of events) if (!e.archived) { const k = `${e.region || "(없음)"}→${e.area || "?"}`; regions[k] = (regions[k] || 0) + 1 }
   pages.regions = regions
-  const data = { updatedAt: new Date().toISOString(), pages, backfilled, source: "https://world.nol.com/en/ticket", counts, events }
+  const data = { updatedAt: new Date().toISOString(), pages, backfilled, salesRestored, source: "https://world.nol.com/en/ticket", counts, events }
   fs.mkdirSync("site", { recursive: true })
   fs.mkdirSync("data", { recursive: true })
   fs.writeFileSync(OUT, JSON.stringify(data))
