@@ -142,6 +142,40 @@ details.grp .list { margin-top: 8px; }
   border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600;
 }
 .nav button:disabled { opacity: .35; cursor: not-allowed; }
+.nav .tool { font-size: 13px; font-weight: 600; color: var(--accent); }
+.nav .tool[aria-pressed="true"], .nav .tool[aria-pressed="true"]:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.nav #csvBtn { margin-right: 8px; }
+.day.inweek { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* tour */
+.tour { margin-top: 6px; font-size: 13px; }
+.tour summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.tour ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.tour li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; color: var(--ink-2); }
+.tour li b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tour li.cur { color: var(--ink); }
+.tour li.cur::after { content: "이 공연"; font-size: 11px; font-weight: 700; color: var(--accent); }
+.tour li.past { opacity: .6; }
+.tour .jump { font-size: 12px; }
+/* weekly summary */
+.wknav { display: flex; align-items: center; gap: 6px; margin: 2px 0 12px; flex-wrap: wrap; }
+.wknav button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.wknav button:hover { background: var(--surface-2); }
+.wknav .range { font-weight: 600; margin-right: 4px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.stat .n { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat .l { font-size: 12px; color: var(--ink-2); }
+.wrow { display: grid; grid-template-columns: 7.2em 1fr; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.wrow:first-child { border-top: 0; }
+.wrow .when { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wrow .what { min-width: 0; }
+.wrow .what b { display: block; font-size: 14px; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
+.wrow .what .k { font-weight: 700; color: var(--c, var(--open)); margin-right: 6px; }
+.wrow .what button { all: unset; cursor: pointer; }
+.wrow .what button:hover b { text-decoration: underline; }
+.wchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.wchips span { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c, var(--ink-2)) 12%, transparent); color: var(--ink); }
+.wchips span b { color: var(--c, var(--ink)); margin-right: 4px; }
 .nav button:not(:disabled):hover { background: var(--surface-2); }
 
 .dow, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -201,6 +235,10 @@ details.grp .list { margin-top: 8px; }
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px -12px 10px; padding: 0 12px; }
   .chip { flex-shrink: 0; padding: 5px 10px; font-size: 13px; }
   .sep { flex-shrink: 0; }
+  .cal-head { flex-wrap: wrap; row-gap: 10px; }
+  .cal-head .nav { width: 100%; }
+  .cal-head .nav .tool { flex: 1; }
+  .tour .jump { margin-left: auto; }
   .dhead { justify-content: center; }
   .cal { padding: 12px; }
   .day { min-height: 58px; padding: 4px; align-items: center; }
@@ -307,6 +345,8 @@ footer p { margin: 0 0 6px; }
       <div class="cal-head">
         <h2 class="month" id="month" aria-live="polite"></h2>
         <div class="nav">
+          <button type="button" id="weekBtn" class="tool" aria-pressed="false">주간 요약</button>
+          <button type="button" id="csvBtn" class="tool" title="지금 조건의 일정을 엑셀(CSV) 파일로 받아요">엑셀</button>
           <button type="button" id="prev" aria-label="이전 달">‹</button>
           <button type="button" id="todayBtn">오늘</button>
           <button type="button" id="next" aria-label="다음 달">›</button>
@@ -378,7 +418,7 @@ footer p { margin: 0 0 6px; }
   var todayM = monthIndex(now.getFullYear(), now.getMonth() + 1);
 
   var EVENTS = [], OPENS = [], UPDATED = '', MIN_M = todayM, MAX_M = todayM;
-  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '' }; // opens on 서울/수도권
+  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '', week: null }; // opens on 서울/수도권
   GENRES.forEach(function (g) { state.genres[g.id] = true; });
 
   function setData(data) {
@@ -387,7 +427,7 @@ footer p { margin: 0 0 6px; }
       var long = (parse(e.end) - parse(e.start)) / 864e5 > 6;
       return { id: i, title: e.nameKo, wname: e.name, venue: e.venueKo, wvenue: e.venue, world: !!e.world,
         start: e.start, end: e.end, genre: e.genre, url: e.url, krUrl: e.krUrl, run: long, area: e.area || null,
-        thumb: e.thumb || null, poster: e.poster || null,
+        thumb: e.thumb || null, poster: e.poster || null, region: e.region || '',
         open: e.open || null, sales: Array.isArray(e.sales) && e.sales.length ? e.sales : null,
         time: e.time || null, runtime: e.runtime || null };
     });
@@ -510,7 +550,8 @@ footer p { margin: 0 0 6px; }
       var evs = eventsOn(date).sort(genreTimeOn(date)).concat(runEdgesOn(date).sort(genreTimeOn(date)));
       var ops = opensOn(date);
       var cls = 'day' + (dow === 0 ? ' sun' : '') + (dow === 6 ? ' sat' : '') +
-        (date === TODAY ? ' today' : '') + (date < TODAY ? ' past' : '') + (state.selected === date ? ' sel' : '');
+        (date === TODAY ? ' today' : '') + (date < TODAY ? ' past' : '') + (state.selected === date && !state.week ? ' sel' : '') +
+        (state.week && date >= state.week && date <= addDays(state.week, 6) ? ' inweek' : '');
       var label = m + '월 ' + d + '일 ' + DOW[dow] + '요일, 일정 ' + evs.length + '개' + (ops.length ? ', 티켓 오픈 ' + ops.length + '건' : '');
       var inner = '<span class="dhead"><span class="dnum">' + d + '</span>' +
         (ops.length ? '<span class="openmark" title="티켓 오픈 ' + ops.length + '건">오픈 ' + ops.length + '</span>' : '') + '</span>';
@@ -537,6 +578,7 @@ footer p { margin: 0 0 6px; }
     var b = e.target.closest('button.day');
     if (!b) return;
     state.selected = state.selected === b.dataset.date ? null : b.dataset.date;
+    if (state.week) { state.week = null; syncWeekBtn(); }
     render(false);
   });
 
@@ -624,6 +666,46 @@ footer p { margin: 0 0 6px; }
     for (var i = 0; i < MAJOR_VENUES.length; i++) if (MAJOR_VENUES[i].test(v)) return i;
     return MAJOR_VENUES.length;
   }
+  // ---- tours: the same show in several cities ("… - 대구", "… (창원)", "… IN INCHEON") ----
+  var TOURS = {};
+  function tourKey(name) {
+    var t = String(name || '');
+    t = t.replace(/^\s*(?:\(X\)|\[[^\]]{1,12}\]|［[^］]{1,12}］)\s*/, '');                     // [얼리버드], (X)
+    t = t.replace(/\s*[-–—]\s*[^-–—〈〉\[\]［］()（）]{1,20}$/, '');                             // " - 대구"
+    t = t.replace(/\s*[(（][^()（）]{1,12}[)）]\s*$/, '');                                          // "(창원)"
+    t = t.replace(/\s+in\s+[A-Za-z]+$/i, '');                                                       // "IN INCHEON"
+    t = t.replace(/［/g, '[').replace(/］/g, ']').replace(/[\s'‘’"“”]/g, '').toLowerCase();
+    return t.length >= 4 ? t : '';
+  }
+  function buildTours() {
+    var map = {};
+    EVENTS.forEach(function (e) {
+      if (e.genre === 'sp' || e.genre === 'ex') return;
+      var k = tourKey(e.title);
+      if (!k) return;
+      (map[k] = map[k] || []).push(e);
+    });
+    TOURS = {};
+    Object.keys(map).forEach(function (k) {
+      var list = map[k];
+      var places = {};
+      list.forEach(function (e) { places[(e.venue || '') + '|' + e.start] = 1; });
+      if (Object.keys(places).length < 2) return;
+      list.sort(byStart);
+      list.forEach(function (e) { TOURS[e.id] = list; });
+    });
+  }
+  function tourHTML(e) {
+    var list = TOURS[e.id];
+    if (!list) return '';
+    var rows = list.map(function (x) {
+      var cls = x === e ? ' class="cur"' : (x.end < TODAY ? ' class="past"' : '');
+      var where = venueOf(x) + (x.region ? ' · ' + esc(x.region) : '');
+      return '<li' + cls + '><b>' + fmtRange(x.start, x.end) + '</b><span>' + esc(where) + '</span>' +
+        (x === e ? '' : '<button type="button" class="jump" data-jump="' + x.start + '">달력에서 보기</button>') + '</li>';
+    }).join('');
+    return '<details class="tour"><summary>투어 일정 ' + list.length + '곳</summary><ul>' + rows + '</ul></details>';
+  }
   function itemHTML(e, withJump) {
     var acts = linksHTML(e);
     if (withJump) acts += '<button type="button" class="jump" data-jump="' + e.start + '">달력에서 보기</button>';
@@ -631,7 +713,7 @@ footer p { margin: 0 0 6px; }
       '<div class="row"><span class="tag">' + esc(genreName(e.genre)) + '</span><span>' + fmtRange(e.start, e.end) + '</span>' +
         (e.end < TODAY ? '<span class="ended">종료</span>' : '') + '</div>' +
       '<h4>' + esc(nameOf(e)) + '</h4>' + krLine(e) +
-      '<p class="venue">' + esc(venueOf(e)) + '</p>' + whenHTML(e) + salesHTML(e) +
+      '<p class="venue">' + esc(venueOf(e)) + '</p>' + whenHTML(e) + salesHTML(e) + tourHTML(e) +
       (e.run ? '<p class="note">' + (CONCERT[e.genre] ? '기간 중 일부 날짜에만 공연해요. 회차는 예매 페이지에서 확인하세요.' : '기간 내내 운영해요. 회차와 휴무일은 예매 페이지에서 확인하세요.') + '</p>' : '') +
       '<div class="acts">' + acts + '</div></div></article>';
   }
@@ -705,8 +787,103 @@ footer p { margin: 0 0 6px; }
     return out;
   }
 
+  // ---- weekly summary ----
+  function addDays(date, n) { var d = parse(date); d.setDate(d.getDate() + n); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+  function mondayOf(date) { var d = parse(date); return addDays(date, -((d.getDay() + 6) % 7)); }
+  function weekRange() { return { a: state.week, b: addDays(state.week, 6) }; }
+  function hmOf(m) { return m === null ? '' : pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+  function weekHTML() {
+    var r = weekRange();
+    var shows = EVENTS.filter(function (e) { return visible(e) && !e.run && e.start <= r.b && e.end >= r.a; });
+    var runs = EVENTS.filter(function (e) { return visible(e) && e.run && e.start <= r.b && e.end >= r.a; });
+    var ops = OPENS.filter(function (o) { return openVisible(o) && o.date >= r.a && o.date <= r.b; }).sort(byOpen);
+    var presales = ops.filter(function (o) { return o.kind && o.kind !== '일반예매'; }).length;
+    // each show once, on its first day inside the week
+    var firstDay = function (e) { return e.start < r.a ? r.a : e.start; };
+    var major = shows.filter(function (e) { return venueRank(e) < MAJOR_VENUES.length; }).sort(function (a, b) {
+      var da = firstDay(a), db = firstDay(b);
+      if (da !== db) return da < db ? -1 : 1;
+      var x = startMinute(a, da), y = startMinute(b, db);
+      return (x === null ? 9999 : x) - (y === null ? 9999 : y);
+    });
+    var html = '<h2>주간 요약</h2>' +
+      '<div class="wknav"><span class="range">' + fmtRange(r.a, r.b) + '</span>' +
+      '<button type="button" data-wk="-1" aria-label="이전 주">‹ 이전 주</button>' +
+      '<button type="button" data-wk="1" aria-label="다음 주">다음 주 ›</button>' +
+      '<button type="button" data-wk="0">닫기</button></div>';
+    html += '<div class="stats">' +
+      '<div class="stat"><div class="n">' + shows.length + '</div><div class="l">공연·경기</div></div>' +
+      '<div class="stat"><div class="n">' + ops.length + '</div><div class="l">티켓 오픈' + (presales ? ' (선예매 ' + presales + ')' : '') + '</div></div>' +
+      '<div class="stat"><div class="n">' + major.length + '</div><div class="l">주요 공연장 공연</div></div>' +
+      '<div class="stat"><div class="n">' + runs.length + '</div><div class="l">기간 중 진행(뮤지컬·전시 등)</div></div></div>';
+    // per weekday and per genre
+    var perDay = [0, 0, 0, 0, 0, 0, 0];
+    shows.forEach(function (e) { for (var i = 0; i < 7; i++) { var d = addDays(r.a, i); if (d >= e.start && d <= e.end) perDay[i]++; } });
+    html += '<h3 class="sec">요일별 공연</h3><div class="wchips">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (w, i) {
+      return '<span><b>' + w + '</b>' + perDay[i] + '</span>';
+    }).join('') + '</div>';
+    var perGenre = {};
+    shows.concat(runs).forEach(function (e) { perGenre[e.genre] = (perGenre[e.genre] || 0) + 1; });
+    html += '<h3 class="sec">장르별</h3><div class="wchips">' + GENRES.filter(function (g) { return perGenre[g.id]; }).map(function (g) {
+      return '<span style="--c:var(--g-' + g.id + ')"><b>' + esc(g.name) + '</b>' + perGenre[g.id] + '</span>';
+    }).join('') + '</div>';
+    if (ops.length) {
+      html += '<h3 class="sec">티켓 오픈 ' + ops.length + '</h3><div>' + ops.map(function (o) {
+        return '<div class="wrow"><span class="when">' + fmt(o.date) + ' ' + o.time + '</span><span class="what">' +
+          '<span class="k">' + esc(o.kind || '티켓 오픈') + '</span>' +
+          '<button type="button" data-jump="' + o.date + '"><b>' + esc(nameOf(o)) + '</b></button></span></div>';
+      }).join('') + '</div>';
+    }
+    if (major.length) {
+      html += '<h3 class="sec">주요 공연장 공연 ' + major.length + '</h3><div>' + major.map(function (e) {
+        var d = firstDay(e), t = hmOf(startMinute(e, d));
+        return '<div class="wrow" style="--c:var(--g-' + e.genre + ')"><span class="when">' + fmt(d) + (t ? ' ' + t : '') + '</span><span class="what">' +
+          '<span class="k">' + esc(genreName(e.genre)) + '</span>' + esc(venueOf(e)) +
+          '<button type="button" data-jump="' + d + '"><b>' + esc(nameOf(e)) + '</b></button></span></div>';
+      }).join('') + '</div>';
+    }
+    if (!shows.length && !ops.length && !runs.length) html += '<p class="empty">이 주에는 일정이 없어요. 꺼 둔 필터를 켜거나 다른 주로 넘겨 보세요.</p>';
+    html += '<p class="meta" style="margin-top:12px">‘엑셀’ 버튼을 누르면 이 주의 일정을 파일로 받을 수 있어요.</p>';
+    return html;
+  }
+
+  // ---- CSV export of what is on screen (week, search, or the month shown) ----
+  function csvCell(v) {
+    var t = v === null || v === undefined ? '' : String(v);
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function exportCSV() {
+    var y = Math.floor(state.m / 12), m = state.m % 12 + 1;
+    var a, b, label;
+    if (state.week) { var r = weekRange(); a = r.a; b = r.b; label = r.a + '_주간'; }
+    else { a = ymd(y, m, 1); b = ymd(y, m, new Date(y, m, 0).getDate()); label = y + '-' + pad(m); }
+    var list = EVENTS.filter(function (e) { return visible(e) && e.start <= b && e.end >= a; });
+    if (state.q) { list = EVENTS.filter(function (e) { return visible(e) && e.end >= TODAY; }); label = '검색_' + state.q.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 20); }
+    list.sort(byStartGenreTime);
+    var head = ['장르', '상품명', '국내 상품명', '공연 시작일', '공연 종료일', '공연 시간', '공연장', '지역', '주요 공연장', 'NOL World 판매',
+      '일반예매 오픈', '선예매', '지난 공연', 'NOL World 링크', '국내 NOL 링크'];
+    var rows = list.map(function (e) {
+      var sales = (e.sales || []).map(function (x) { return x.label + ' ' + x.start + (x.end ? '~' + x.end : ''); }).join(' / ');
+      return [genreName(e.genre), nameOf(e), e.title, e.start, e.end, e.time || '', venueOf(e), e.region || '',
+        venueRank(e) < MAJOR_VENUES.length ? 'Y' : '', e.world ? 'Y' : 'N', e.open || '', sales, e.end < TODAY ? 'Y' : '',
+        e.url || '', e.krUrl || ''].map(csvCell).join(',');
+    });
+    var tags = (state.worldOnly ? 'NOLWorld' : 'NOL전체') + '_' + ({ all: '전체지역', cap: '서울수도권', etc: '그외지역' })[state.area];
+    var blob = new Blob(['\uFEFF' + head.join(',') + '\r\n' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'NOL_일정_' + label + '_' + tags + '.csv';
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+  }
+
   function renderPanel() {
     var html = '';
+    if (state.week && !state.q) {
+      panelEl.innerHTML = weekHTML();
+      return;
+    }
     if (state.q) {
       var hits = EVENTS.filter(function (e) { return visible(e) && e.end >= TODAY; }).sort(byStartGenreTime);
       var oh = OPENS.filter(function (o) { return openVisible(o) && o.date >= TODAY; }).sort(byOpen);
@@ -788,9 +965,23 @@ footer p { margin: 0 0 6px; }
       more.setAttribute('aria-expanded', String(open));
       return;
     }
+    var wk = e.target.closest('[data-wk]');
+    if (wk) {
+      var dir = +wk.dataset.wk;
+      if (!dir) { state.week = null; state.selected = null; }
+      else {
+        state.week = addDays(state.week, 7 * dir);
+        state.m = Math.min(Math.max(monthIndex(+state.week.slice(0, 4), +state.week.slice(5, 7)), MIN_M), MAX_M);
+      }
+      syncWeekBtn();
+      render(true);
+      return;
+    }
     var b = e.target.closest('[data-jump]');
     if (!b) return;
     var s = b.dataset.jump;
+    state.week = null;
+    syncWeekBtn();
     state.q = '';
     $('q').value = '';
     state.m = Math.min(Math.max(monthIndex(+s.slice(0, 4), +s.slice(5, 7)), MIN_M), MAX_M);
@@ -804,13 +995,26 @@ footer p { margin: 0 0 6px; }
     if (n < MIN_M || n > MAX_M) return;
     state.m = n;
     state.selected = null;
+    state.week = null; syncWeekBtn();
     render(true);
   }
+  function syncWeekBtn() { $('weekBtn').setAttribute('aria-pressed', String(!!state.week)); }
+  $('weekBtn').addEventListener('click', function () {
+    if (state.week) { state.week = null; }
+    else {
+      state.week = mondayOf(state.selected || (state.m === todayM ? TODAY : ymd(Math.floor(state.m / 12), state.m % 12 + 1, 1)));
+      state.q = ''; $('q').value = '';
+    }
+    syncWeekBtn();
+    render(false);
+  });
+  $('csvBtn').addEventListener('click', exportCSV);
   $('prev').addEventListener('click', function () { go(-1); });
   $('next').addEventListener('click', function () { go(1); });
   $('todayBtn').addEventListener('click', function () {
     state.m = todayM;
     state.selected = TODAY;
+    state.week = null; syncWeekBtn();
     render(true);
   });
   var qTimer;
@@ -833,6 +1037,7 @@ footer p { margin: 0 0 6px; }
       .then(function (data) {
         if (!data || !Array.isArray(data.events)) throw new Error('bad data');
         setData(data);
+        buildTours();
         statusEl.hidden = true;
         renderSub();
         renderFilters();
