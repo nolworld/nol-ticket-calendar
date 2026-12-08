@@ -143,6 +143,14 @@ details.grp .list { margin-top: 8px; }
 }
 .nav button:disabled { opacity: .35; cursor: not-allowed; }
 .nav .tool { font-size: 13px; font-weight: 600; color: var(--accent); }
+.dlwrap { position: relative; display: inline-flex; }
+.dlmenu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; min-width: 240px; padding: 6px; display: grid; gap: 2px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 19, 42, .16); }
+.dlmenu[hidden] { display: none; }
+.nav .dlmenu button { display: grid; gap: 2px; text-align: left; height: auto; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: transparent; }
+.nav .dlmenu button:hover { background: var(--surface-2); }
+.dlmenu b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.dlmenu small { font-size: 12px; color: var(--ink-2); font-weight: 400; }
 .nav .tool[aria-pressed="true"], .nav .tool[aria-pressed="true"]:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 .nav #csvBtn { margin-right: 8px; }
 .day.inweek { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -237,7 +245,9 @@ details.grp .list { margin-top: 8px; }
   .sep { flex-shrink: 0; }
   .cal-head { flex-wrap: wrap; row-gap: 10px; }
   .cal-head .nav { width: 100%; }
-  .cal-head .nav .tool { flex: 1; }
+  .cal-head .nav .tool, .cal-head .nav .dlwrap { flex: 1; }
+  .cal-head .nav .dlwrap .tool { width: 100%; }
+  .dlmenu { left: 0; right: auto; }
   .tour .jump { margin-left: auto; }
   .dhead { justify-content: center; }
   .cal { padding: 12px; }
@@ -346,7 +356,13 @@ footer p { margin: 0 0 6px; }
         <h2 class="month" id="month" aria-live="polite"></h2>
         <div class="nav">
           <button type="button" id="weekBtn" class="tool" aria-pressed="false">주간 요약</button>
-          <button type="button" id="csvBtn" class="tool" title="지금 조건의 일정을 엑셀(CSV) 파일로 받아요">엑셀</button>
+          <span class="dlwrap">
+            <button type="button" id="dlBtn" class="tool" aria-haspopup="true" aria-expanded="false">내려받기</button>
+            <span class="dlmenu" id="dlMenu" hidden>
+              <button type="button" id="imgBtn"><b>달력 이미지</b><small>보이는 달을 달력 모양 그대로 (PNG)</small></button>
+              <button type="button" id="csvBtn"><b>엑셀 목록</b><small>지금 조건의 일정을 표로 (CSV)</small></button>
+            </span>
+          </span>
           <button type="button" id="prev" aria-label="이전 달">‹</button>
           <button type="button" id="todayBtn">오늘</button>
           <button type="button" id="next" aria-label="다음 달">›</button>
@@ -843,7 +859,7 @@ footer p { margin: 0 0 6px; }
       }).join('') + '</div>';
     }
     if (!shows.length && !ops.length && !runs.length) html += '<p class="empty">이 주에는 일정이 없어요. 꺼 둔 필터를 켜거나 다른 주로 넘겨 보세요.</p>';
-    html += '<p class="meta" style="margin-top:12px">‘엑셀’ 버튼을 누르면 이 주의 일정을 파일로 받을 수 있어요.</p>';
+    html += '<p class="meta" style="margin-top:12px">‘내려받기 → 엑셀 목록’을 누르면 이 주의 일정을 파일로 받을 수 있어요.</p>';
     return html;
   }
 
@@ -876,6 +892,161 @@ footer p { margin: 0 0 6px; }
     document.body.appendChild(link);
     link.click();
     setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+  }
+
+  // ---- calendar image (PNG): the month shown, drawn with every show written out ----
+  var PNG_COLORS = { k: '#7A4DE8', c: '#2563EB', i: '#4F46E5', f: '#0284C7', m: '#7C3AED', e: '#64748B', mu: '#DB2777', sp: '#16A34A', ex: '#0D9488' };
+  function wrapLines(ctx, text, width, maxLines) {
+    var lines = [], cur = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (ctx.measureText(cur + ch).width > width && cur) {
+        lines.push(cur); cur = ch.trim() ? ch : '';
+        if (lines.length === maxLines) break;
+      } else cur += ch;
+    }
+    if (lines.length < maxLines && cur) lines.push(cur);
+    else if (lines.length === maxLines && (cur || i < text.length)) {
+      var last = lines[maxLines - 1];
+      while (last && ctx.measureText(last + '…').width > width) last = last.slice(0, -1);
+      lines[maxLines - 1] = last + '…';
+    }
+    return lines;
+  }
+  function exportImage() {
+    var y = Math.floor(state.m / 12), m = state.m % 12 + 1;
+    var first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+    var rowsN = Math.ceil((first + days) / 7);
+    var W = 1400, PAD = 36, CW = (W - PAD * 2) / 7, LH = 17, FS = 13;
+    var font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    var scale = 2;
+    var c = document.createElement('canvas'), ctx = c.getContext('2d');
+    var F = function (size, weight) { return (weight || 400) + ' ' + size + 'px ' + font; };
+
+    // lay out each day first, so every week row can be as tall as its busiest day
+    var cells = [];
+    ctx.font = F(FS);
+    for (var i = 0; i < rowsN * 7; i++) {
+      var d = i - first + 1;
+      if (d < 1 || d > days) { cells.push(null); continue; }
+      var date = ymd(y, m, d);
+      var evs = eventsOn(date).sort(genreTimeOn(date)).concat(runEdgesOn(date).sort(genreTimeOn(date)));
+      var items = [];
+      opensOn(date).sort(byOpen).forEach(function (o) {
+        ctx.font = F(FS);
+        items.push({ open: true, head: o.time + ' ' + (o.kind || '티켓 오픈'), lines: wrapLines(ctx, nameOf(o), CW - 22, 2) });
+      });
+      evs.forEach(function (e) {
+        var sm = e.run ? null : startMinute(e, date);
+        var head = (sm === null ? '' : hmOf(sm) + ' ') + (e.run ? (e.start === date ? '시작 ' : '종료 ') : '');
+        ctx.font = F(FS);
+        items.push({ color: PNG_COLORS[e.genre] || '#64748B', head: head, lines: wrapLines(ctx, head + short(nameOf(e)), CW - 22, 3), headLen: head.length });
+      });
+      var h = 34;
+      items.forEach(function (it) { h += (it.open ? LH : 0) + it.lines.length * LH + 6; });
+      cells.push({ d: d, date: date, dow: i % 7, items: items, h: h });
+    }
+    var rowH = [];
+    for (var r = 0; r < rowsN; r++) {
+      var mh = 96;
+      for (var k = 0; k < 7; k++) { var cc = cells[r * 7 + k]; if (cc && cc.h + 8 > mh) mh = cc.h + 8; }
+      rowH.push(mh);
+    }
+    var TOP = 132, HEADROW = 34;
+    var H = TOP + HEADROW + rowH.reduce(function (a, b) { return a + b; }, 0) + 70;
+    c.width = W * scale; c.height = H * scale;
+    ctx.scale(scale, scale);
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#F6F7FB'; ctx.fillRect(0, 0, W, H);
+
+    // header: logo, month, conditions
+    var logo = document.querySelector('.logo-light');
+    var lx = PAD;
+    if (logo && logo.complete && logo.naturalWidth) { ctx.drawImage(logo, PAD, PAD, 69, 26); lx = PAD + 79; }
+    ctx.fillStyle = '#10132A'; ctx.font = F(22, 700); ctx.fillText('티켓 캘린더', lx, PAD + 1);
+    ctx.font = F(40, 700); ctx.fillText(y + '년 ' + m + '월', PAD, PAD + 42);
+    var cond = [state.worldOnly ? 'NOL World 판매' : 'NOL 전체', (AREA_LABEL[state.area] || '전체 지역').trim()];
+    var offG = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.name; });
+    if (offG.length) cond.push(offG.join('·') + ' 제외');
+    if (!state.showOpens) cond.push('티켓 오픈 숨김');
+    ctx.font = F(15); ctx.fillStyle = '#5B6285';
+    ctx.textAlign = 'right';
+    ctx.fillText(cond.join('  ·  '), W - PAD, PAD + 4);
+    // legend
+    var lgx = W - PAD, lgy = PAD + 34;
+    ctx.font = F(13);
+    GENRES.slice().reverse().forEach(function (g) {
+      if (!state.genres[g.id]) return;
+      ctx.fillStyle = '#5B6285'; ctx.fillText(g.name, lgx, lgy);
+      lgx -= ctx.measureText(g.name).width + 6;
+      ctx.fillStyle = PNG_COLORS[g.id]; ctx.fillRect(lgx - 10, lgy + 2, 10, 10);
+      lgx -= 24;
+    });
+    ctx.fillStyle = '#EA580C'; ctx.fillText('티켓 오픈', W - PAD, lgy + 22);
+    ctx.textAlign = 'left';
+
+    // weekday header
+    ['일', '월', '화', '수', '목', '금', '토'].forEach(function (w, k) {
+      ctx.font = F(14, 700);
+      ctx.fillStyle = k === 0 ? '#E11D48' : k === 6 ? '#2563EB' : '#5B6285';
+      ctx.textAlign = 'center'; ctx.fillText(w, PAD + CW * k + CW / 2, TOP + 8); ctx.textAlign = 'left';
+    });
+
+    // cells
+    var yy = TOP + HEADROW;
+    for (r = 0; r < rowsN; r++) {
+      for (k = 0; k < 7; k++) {
+        var cell = cells[r * 7 + k], x = PAD + CW * k;
+        ctx.fillStyle = cell ? (cell.date < TODAY ? '#EEF0F6' : '#FFFFFF') : 'transparent';
+        if (cell) { roundRect(ctx, x + 3, yy + 3, CW - 6, rowH[r] - 6, 10); ctx.fill(); }
+        if (!cell) continue;
+        if (cell.date === TODAY) { ctx.strokeStyle = '#3549FF'; ctx.lineWidth = 2; roundRect(ctx, x + 3, yy + 3, CW - 6, rowH[r] - 6, 10); ctx.stroke(); }
+        ctx.font = F(15, 700);
+        ctx.fillStyle = cell.dow === 0 ? '#E11D48' : cell.dow === 6 ? '#2563EB' : '#10132A';
+        ctx.fillText(String(cell.d), x + 12, yy + 12);
+        var iy = yy + 36;
+        cell.items.forEach(function (it) {
+          var bh = (it.open ? LH : 0) + it.lines.length * LH;
+          if (it.open) {
+            ctx.fillStyle = '#FFF1E6'; roundRect(ctx, x + 9, iy - 2, CW - 18, bh + 4, 5); ctx.fill();
+            ctx.fillStyle = '#EA580C'; ctx.font = F(FS - 1, 700); ctx.fillText(it.head, x + 14, iy);
+            ctx.fillStyle = '#7C2D12'; ctx.font = F(FS);
+            it.lines.forEach(function (ln, j) { ctx.fillText(ln, x + 14, iy + LH * (j + 1)); });
+          } else {
+            ctx.fillStyle = it.color; ctx.fillRect(x + 9, iy - 1, 3, bh + 2);
+            it.lines.forEach(function (ln, j) {
+              var tx = x + 17;
+              if (j === 0 && it.headLen) {
+                var hd = ln.slice(0, it.headLen);
+                ctx.font = F(FS, 700); ctx.fillStyle = it.color; ctx.fillText(hd, tx, iy);
+                tx += ctx.measureText(hd).width; ln = ln.slice(it.headLen);
+              }
+              ctx.font = F(FS); ctx.fillStyle = cell.date < TODAY ? '#6B7194' : '#10132A';
+              ctx.fillText(ln, tx, iy + LH * j);
+            });
+          }
+          iy += bh + 6;
+        });
+      }
+      yy += rowH[r];
+    }
+    ctx.font = F(13); ctx.fillStyle = '#8A90AE';
+    ctx.fillText((UPDATED ? (function () { var u = new Date(UPDATED); return isNaN(u) ? '' : u.getFullYear() + '.' + (u.getMonth() + 1) + '.' + u.getDate() + ' ' + pad(u.getHours()) + ':' + pad(u.getMinutes()) + ' 업데이트 기준 · '; })() : '') + '예매 일정은 바뀔 수 있으니 NOL에서 다시 확인하세요', PAD, H - 44);
+    ctx.textAlign = 'right'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, ''), W - PAD, H - 44); ctx.textAlign = 'left';
+
+    var name = 'NOL_달력_' + y + '-' + pad(m) + '_' + (state.worldOnly ? 'NOLWorld' : 'NOL전체') + '_' + ({ all: '전체지역', cap: '서울수도권', etc: '그외지역' })[state.area] + '.png';
+    c.toBlob(function (blob) {
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      document.body.appendChild(link); link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+    }, 'image/png');
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
   function renderPanel() {
@@ -1008,7 +1179,17 @@ footer p { margin: 0 0 6px; }
     syncWeekBtn();
     render(false);
   });
-  $('csvBtn').addEventListener('click', exportCSV);
+  function closeDl() { $('dlMenu').hidden = true; $('dlBtn').setAttribute('aria-expanded', 'false'); }
+  $('dlBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var open = $('dlMenu').hidden;
+    $('dlMenu').hidden = !open;
+    $('dlBtn').setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.dlwrap')) closeDl(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDl(); });
+  $('csvBtn').addEventListener('click', function () { closeDl(); exportCSV(); });
+  $('imgBtn').addEventListener('click', function () { closeDl(); exportImage(); });
   $('prev').addEventListener('click', function () { go(-1); });
   $('next').addEventListener('click', function () { go(1); });
   $('todayBtn').addEventListener('click', function () {
