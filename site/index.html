@@ -214,6 +214,20 @@ details.grp .list { margin-top: 8px; }
 .cols .c .n { font-size: 11px; font-variant-numeric: tabular-nums; }
 .cols .c .m { font-size: 11px; }
 .cols .c.cur .m, .cols .c.cur .n { color: var(--ink); font-weight: 700; }
+.vstrip { display: grid; grid-template-columns: 88px 1fr 62px; gap: 4px 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+.vstrip .lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vstrip .cells { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; height: 14px; }
+.vstrip .cells i { display: block; border-radius: 2px; background: var(--surface-2); }
+.vstrip .cells i.on { background: var(--c); }
+.vstrip .cells i.run { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-2) 45%, transparent) 0 1.5px, transparent 1.5px 4px), var(--surface-2); }
+.vstrip .v { font-size: 12px; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vstrip .v b { color: var(--ink); font-weight: 600; }
+.vstrip .runs { grid-column: 2 / 4; margin-top: -2px; font-size: 11.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vstrip.vhead { margin-bottom: 0; }
+.vstrip.vhead .cells { height: auto; }
+.vstrip.vhead .cells span { font-size: 10px; color: var(--ink-2); text-align: center; font-variant-numeric: tabular-nums; overflow: visible; white-space: nowrap; }
+.vstrip.vhead .cells span.sun { color: var(--sun); }
+.vstrip.vhead .cells span.sat { color: var(--sat); }
 .legend2 { display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
 .legend2 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--accent); }
 .legend2 span.lite::before { opacity: .32; }
@@ -565,11 +579,26 @@ footer p { margin: 0 0 6px; }
   function venueOf(x) { return state.worldOnly && x.world && x.wvenue ? x.wvenue : x.venue; }
   function norm(t) { return String(t || '').replace(/[\s·.,'‘’"“”]+/g, '').toLowerCase(); }
   function matches(x) {
-    if (x._k === undefined) x._k = norm(x.title + (x.wname || '') + (x.venue || '') + (x.wvenue || ''));
+    if (x._k === undefined) x._k = norm(x.title + (x.wname || '') + (x.venue || '') + (x.wvenue || '') + (venueAlias(x) >= 0 ? VENUE_ALIASES[venueAlias(x)].label : ''));
     return x._k.indexOf(norm(state.q)) !== -1;
   }
+  // One venue that NOL lists under more than one name
+  var VENUE_ALIASES = [
+    { re: /인스파이어\s*아레나|INSPIRE\s*ARENA|네이버\s*아레나|NAVER\s*ARENA/i, label: '인스파이어 아레나 (네이버 아레나 앳 인스파이어)' },
+    { re: /KSPO\s*DOME|올림픽\s*체조\s*경기장|체조경기장/i, label: 'KSPO DOME (올림픽체조경기장)' },
+    { re: /티켓링크\s*라이브\s*아레나|Ticketlink\s*Live\s*Arena|핸드볼\s*경기장|Handball\s*(Gymnasium|Stadium|Arena)/i, label: '티켓링크 라이브 아레나 (핸드볼경기장)' }
+  ];
+  function venueAlias(x) {
+    var v = (x.venue || '') + ' ' + (x.wvenue || '');
+    for (var i = 0; i < VENUE_ALIASES.length; i++) if (VENUE_ALIASES[i].re.test(v)) return i;
+    return -1;
+  }
+  // Name for the venue picker and filters: the shared name when the venue has several
+  function venueLabel(x) { var a = venueAlias(x); return a >= 0 ? VENUE_ALIASES[a].label : venueOf(x); }
   // one entry per name as shown, so venues written slightly differently on NOL merge into one
-  function venueKey(x) { return (venueOf(x) || x.wvenue || '').replace(/\s+/g, '').toLowerCase(); }
+  function venueKey(x) {
+    var a = venueAlias(x);
+    if (a >= 0) return 'alias' + a; return (venueOf(x) || x.wvenue || '').replace(/\s+/g, '').toLowerCase(); }
   function atVenue(x) { return !state.venue || venueKey(x) === state.venue; }
   function visible(e) {
     if (!inMode(e) || !state.genres[e.genre] || !atVenue(e)) return false;
@@ -755,7 +784,7 @@ footer p { margin: 0 0 6px; }
     /잠실\s*실내\s*체육관|Jamsil\s*Indoor/i,
     /잠실[^,/·]{0,10}주\s*경기장|Jamsil\s*(Sports\s*Complex\s*)?(Olympic\s*)?(Main\s*)?Stadium/i,
     /잠실[^,/·]{0,10}야구장|Jamsil\s*Baseball/i,
-    /인스파이어|INSPIRE/i,
+    /인스파이어|INSPIRE|네이버\s*아레나|NAVER\s*ARENA/i,
     /킨텍스|KINTEX/i,
     /고양종합운동장|고양체육관|Goyang (Stadium|Gymnasium)/i,
     /올림픽홀|Olympic Hall/i,
@@ -869,6 +898,18 @@ footer p { margin: 0 0 6px; }
   }
   // Start time of an event on a given date: the part of its time note for that date,
   // then for that weekday, then the first time mentioned
+  // How many performances a show has on a date, read from its time note (at least 1)
+  function sessionsOn(e, date) {
+    var t = e.time;
+    if (!t) return 1;
+    var parts = t.split(' / '), d = parse(date), day = d.getDate(), mon = d.getMonth() + 1, dow = DOW[d.getDay()];
+    var byDate = new RegExp('(^|[^\\d])(' + mon + '월\\s*)?' + day + '일');
+    var byDow = new RegExp('(^|[\\s,·(/|])' + dow + '(요일)?(?=[\\s,·)/|:]|$|\\d)');
+    var part = parts.filter(function (x) { return byDate.test(x); })[0] || parts.filter(function (x) { return byDow.test(x); })[0] || (parts.length === 1 ? parts[0] : '');
+    if (!part) return 1;
+    var m = part.match(/\d{1,2}\s*(?::\s*\d{2}|시|(?=\s*(?:AM|PM)\b))/gi);
+    return m ? Math.min(m.length, 6) : 1;
+  }
   function startMinute(e, date) {
     var t = e.time;
     if (!t) return null;
@@ -1082,7 +1123,7 @@ footer p { margin: 0 0 6px; }
     var offG = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.name; });
     if (offG.length) cond.push(offG.join('·') + ' 제외');
     if (!state.showOpens) cond.push('티켓 오픈 숨김');
-    if (state.venue) { var vv = EVENTS.filter(function (e) { return venueKey(e) === state.venue; })[0]; cond.unshift(vv ? venueOf(vv) : state.venue); }
+    if (state.venue) { var vv = EVENTS.filter(function (e) { return venueKey(e) === state.venue; })[0]; cond.unshift(vv ? venueLabel(vv) : state.venue); }
     if (state.q) cond.unshift('검색: ' + state.q);
     ctx.font = F(15); ctx.fillStyle = '#5B6285';
     ctx.textAlign = 'right';
@@ -1229,18 +1270,20 @@ footer p { margin: 0 0 6px; }
     if (state.worldOnly) {
       byG = byG.filter(function (x) { return x.w; }).sort(function (a, b) { return b.w - a.w; });
       gmax = Math.max.apply(null, byG.map(function (x) { return x.w; }).concat([1]));
-      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 같은 장르 국내 NOL 상품 중 NOL World에 등록된 비율이에요.</p>' +
+      var wt = byG.reduce(function (a, x) { return a + x.w; }, 0) || 1;
+      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 이달 NOL World 상품 ' + (wt > 1 || byG.length ? wt : 0) + '개 중 각 장르가 차지하는 비중이에요.</p>' +
         byG.map(function (x) {
-          return hbar(x.g.name, [{ n: x.w }], gmax, '<b>' + x.w + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
-            x.g.name + ' NOL World ' + x.w + '개 (국내 NOL ' + x.n + '개 중)');
+          return hbar(x.g.name, [{ n: x.w }], gmax, '<b>' + x.w + '</b> · ' + Math.round(x.w / wt * 100) + '%', 'var(--g-' + x.g.id + ')',
+            x.g.name + ' NOL World ' + x.w + '개, 이달 NOL World 상품의 ' + Math.round(x.w / wt * 100) + '% (국내 NOL ' + x.n + '개 중 ' + Math.round(x.w / x.n * 100) + '% 등록)');
         }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
     } else {
-      html += '<section class="st-sec"><h3>장르별 공연 수와 NOL World 등록</h3>' +
+      var at = byG.reduce(function (a, x) { return a + x.n; }, 0) || 1;
+      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 이달 전체 ' + (byG.length ? at : 0) + '개 중 각 장르가 차지하는 비중이에요. 막대의 진한 부분은 NOL World에서도 파는 상품이에요.</p>' +
         '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>' +
         byG.map(function (x) {
           return hbar(x.g.name, [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
-            '<b>' + x.n + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
-            x.g.name + ' ' + x.n + '개 중 NOL World ' + x.w + '개');
+            '<b>' + x.n + '</b> · ' + Math.round(x.n / at * 100) + '%', 'var(--g-' + x.g.id + ')',
+            x.g.name + ' ' + x.n + '개, 이달 전체의 ' + Math.round(x.n / at * 100) + '% (NOL World ' + x.w + '개)');
         }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
     }
 
@@ -1260,26 +1303,52 @@ footer p { margin: 0 0 6px; }
       }).join('') + '</section>';
 
     // major venues: days in the month with at least one show
-    // short = concerts, matches and other shows of a week or less; long = musicals, exhibitions and other runs
+    // major venues: a strip of the month's days, coloured by the short shows on each day
+    // (concerts, matches, fan meetings of a week or less); long runs are listed by name instead
     var days = new Date(r.y, r.m, 0).getDate(), use = {};
     pool.forEach(function (e) {
       var i = venueRank(e);
       if (i >= MAJOR_VENUES.length) return;
-      use[i] = use[i] || { s: {}, l: {} };
+      var u = use[i] = use[i] || { day: {}, runDay: {}, shows: 0, sessions: 0, runs: [] };
       var a = e.start < r.a ? r.a : e.start, b = e.end > r.b ? r.b : e.end;
-      for (var d = a; d <= b; d = addDays(d, 1)) use[i][e.run ? 'l' : 's'][d] = 1;
+      if (e.run) {
+        u.runs.push(e);
+        for (var d = a; d <= b; d = addDays(d, 1)) u.runDay[d] = 1;
+        return;
+      }
+      u.shows++;
+      for (d = a; d <= b; d = addDays(d, 1)) {
+        (u.day[d] = u.day[d] || []).push(e);
+        u.sessions += sessionsOn(e, d);
+      }
     });
-    var vs = Object.keys(use).map(function (i) {
-      var u = use[i], s = Object.keys(u.s).length, t = Object.keys(Object.assign({}, u.s, u.l)).length;
-      return { i: +i, s: s, t: t };
-    }).sort(function (a, b) { return b.s - a.s || b.t - a.t || a.i - b.i; });
-    html += '<section class="st-sec"><h3>주요 공연장 가동일</h3><p class="cap">이달 ' + days + '일 중 공연이 있는 날 수예요. 단기 공연(콘서트·경기·팬미팅 등 7일 이하)이 많은 순이에요.</p>' +
-      '<div class="legend2"><span>단기 공연이 있는 날</span><span class="mid">장기 공연·전시만 있는 날</span></div>' +
-      vs.map(function (x) {
-        return hbar(MAJOR_LABELS[x.i] || '', [{ n: x.s }, { n: x.t - x.s, mid: true }, { n: days - x.t, lite: true }], days,
-          '단기 <b>' + x.s + '</b> · 전체 ' + x.t + '일', null,
-          (MAJOR_LABELS[x.i] || '') + ': ' + days + '일 중 단기 공연 ' + x.s + '일, 장기 공연·전시 포함 ' + x.t + '일');
-      }).join('') + (vs.length ? '' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
+    var vs = Object.keys(use).map(function (i) { var u = use[i]; u.i = +i; u.n = Object.keys(u.day).length; return u; })
+      .sort(function (a, b) { return b.n - a.n || b.sessions - a.sessions || a.i - b.i; });
+    var head = '';
+    for (var dd = 1; dd <= days; dd++) {
+      var dw = new Date(r.y, r.m - 1, dd).getDay();
+      head += '<span class="' + (dw === 0 ? 'sun' : dw === 6 ? 'sat' : '') + '">' + (dd === 1 || dd % 5 === 0 ? dd : '') + '</span>';
+    }
+    html += '<section class="st-sec"><h3>주요 공연장 일정</h3><p class="cap">칸 하나가 하루예요. 색칠된 날은 콘서트·경기·팬미팅 같은 단기 공연이 있는 날, ' +
+      '빗금은 뮤지컬·전시 같은 장기 공연만 있는 날이에요. 오른쪽은 단기 공연 상품 수와 회차 수예요. 칸에 마우스를 올리면 공연 이름이 보여요.</p>' +
+      (vs.length ? '<div class="vstrip vhead"><span></span><span class="cells" style="--n:' + days + '">' + head + '</span><span></span></div>' : '') +
+      vs.map(function (u) {
+        var cells = '';
+        for (var k = 1; k <= days; k++) {
+          var date = ymd(r.y, r.m, k), list = u.day[date];
+          if (list) {
+            var tip = fmt(date) + ' ' + list.map(function (e) { var t = startMinute(e, date); return (t === null ? '' : hmOf(t) + ' ') + nameOf(e); }).join(', ');
+            cells += '<i class="on" style="--c:var(--g-' + list[0].genre + ')" title="' + esc(tip) + '"></i>';
+          } else if (u.runDay[date]) {
+            cells += '<i class="run" title="' + esc(fmt(date) + ' 장기 공연·전시만') + '"></i>';
+          } else cells += '<i title="' + esc(fmt(date)) + '"></i>';
+        }
+        var runs = u.runs.map(function (e) { return esc(nameOf(e)) + ' ~' + fmt(e.end); });
+        return '<div class="vstrip"><span class="lb" title="' + esc(MAJOR_LABELS[u.i] || '') + '">' + esc(MAJOR_LABELS[u.i] || '') + '</span>' +
+          '<span class="cells" style="--n:' + days + '">' + cells + '</span>' +
+          '<span class="v">' + (u.shows ? '<b>' + u.shows + '</b>개 · ' + u.sessions + '회' : '–') + '</span>' +
+          (runs.length ? '<span class="runs">장기: ' + runs.slice(0, 2).join(', ') + (runs.length > 2 ? ' 외 ' + (runs.length - 2) + '개' : '') + '</span>' : '') + '</div>';
+      }).join('') + (vs.length ? '<p class="cap" style="margin-top:8px">회차는 NOL 상품 정보에 적힌 공연 시간으로 센 값이라, 시간이 적혀 있지 않으면 하루 1회로 셌어요.</p>' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
     return html;
   }
 
@@ -1470,8 +1539,8 @@ footer p { margin: 0 0 6px; }
     EVENTS.forEach(function (e) {
       if (e.end < TODAY || !inMode(e) || !state.genres[e.genre]) return;
       var k = venueKey(e);
-      if (!k || norm((e.venue || '') + ' ' + (e.wvenue || '')).indexOf(nq) < 0) return;
-      if (!vk[k]) { vk[k] = { k: k, name: venueOf(e), n: 0, pre: norm(venueOf(e)).indexOf(nq) === 0 }; vs.push(vk[k]); }
+      if (!k || norm((e.venue || '') + ' ' + (e.wvenue || '') + ' ' + venueLabel(e)).indexOf(nq) < 0) return;
+      if (!vk[k]) { vk[k] = { k: k, name: venueLabel(e), n: 0, pre: norm(venueLabel(e)).indexOf(nq) === 0 }; vs.push(vk[k]); }
       vk[k].n++;
     });
     vs.sort(function (a, b) { return (b.pre - a.pre) || (b.n - a.n); });
@@ -1588,13 +1657,13 @@ footer p { margin: 0 0 6px; }
       var k = venueKey(e);
       if (!k) return;
       counts[k] = (counts[k] || 0) + 1;
-      names[k] = venueOf(e);
+      names[k] = venueLabel(e);
     });
     var keys = Object.keys(counts);
     if (state.venue && !counts[state.venue]) {
       keys.push(state.venue); counts[state.venue] = 0;
       var any = EVENTS.filter(function (e) { return venueKey(e) === state.venue; })[0];
-      names[state.venue] = any ? venueOf(any) : state.venue;
+      names[state.venue] = any ? venueLabel(any) : state.venue;
     }
     var rank = function (k) { return venueRank({ venue: k, wvenue: names[k] }); };
     var major = keys.filter(function (k) { return rank(k) < MAJOR_VENUES.length; }).sort(function (a, b) { return rank(a) - rank(b) || counts[b] - counts[a]; });
@@ -1633,7 +1702,7 @@ footer p { margin: 0 0 6px; }
     var title = state.q ? '검색 결과가 있는 달' : '일정이 있는 달';
     if (state.venue) {
       var any = EVENTS.filter(function (e) { return venueKey(e) === state.venue; })[0];
-      title = esc(any ? venueOf(any) : state.venue) + (state.q ? ' · 검색 결과가 있는 달' : ' 일정이 있는 달');
+      title = esc(any ? venueLabel(any) : state.venue) + (state.q ? ' · 검색 결과가 있는 달' : ' 일정이 있는 달');
     }
     el.innerHTML = '<b>' + title + '</b>' + shown.map(function (x) {
       var yy = Math.floor(x.m / 12), mm = x.m % 12 + 1;
