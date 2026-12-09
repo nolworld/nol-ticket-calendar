@@ -143,6 +143,16 @@ details.grp .list { margin-top: 8px; }
 }
 .nav button:disabled { opacity: .35; cursor: not-allowed; }
 .nav .tool { font-size: 13px; font-weight: 600; color: var(--accent); }
+.qhint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 12px; padding: 10px 12px;
+  border-radius: 12px; background: var(--surface-2); font-size: 13px; color: var(--ink-2); }
+.day.nohit { opacity: .45; }
+.qhint[hidden] { display: none; }
+.qhint b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+.qhint button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px;
+  padding: 4px 10px; font-size: 13px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.qhint button span { color: var(--ink-2); font-weight: 400; margin-left: 3px; }
+.qhint button[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.qhint button[aria-current="true"] span { color: rgba(255,255,255,.8); }
 .dlwrap { position: relative; display: inline-flex; }
 .dlmenu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; min-width: 240px; padding: 6px; display: grid; gap: 2px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 19, 42, .16); }
@@ -368,6 +378,7 @@ footer p { margin: 0 0 6px; }
           <button type="button" id="next" aria-label="다음 달">›</button>
         </div>
       </div>
+      <div class="qhint" id="qhint" hidden></div>
       <div class="dow" aria-hidden="true">
         <div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div>
       </div>
@@ -567,7 +578,8 @@ footer p { margin: 0 0 6px; }
       var ops = opensOn(date);
       var cls = 'day' + (dow === 0 ? ' sun' : '') + (dow === 6 ? ' sat' : '') +
         (date === TODAY ? ' today' : '') + (date < TODAY ? ' past' : '') + (state.selected === date && !state.week ? ' sel' : '') +
-        (state.week && date >= state.week && date <= addDays(state.week, 6) ? ' inweek' : '');
+        (state.week && date >= state.week && date <= addDays(state.week, 6) ? ' inweek' : '') +
+        (state.q && !evs.length && !ops.length ? ' nohit' : '');
       var label = m + '월 ' + d + '일 ' + DOW[dow] + '요일, 일정 ' + evs.length + '개' + (ops.length ? ', 티켓 오픈 ' + ops.length + '건' : '');
       var inner = '<span class="dhead"><span class="dnum">' + d + '</span>' +
         (ops.length ? '<span class="openmark" title="티켓 오픈 ' + ops.length + '건">오픈 ' + ops.length + '</span>' : '') + '</span>';
@@ -1201,10 +1213,60 @@ footer p { margin: 0 0 6px; }
   var qTimer;
   $('q').addEventListener('input', function (e) {
     clearTimeout(qTimer);
-    qTimer = setTimeout(function () { state.q = e.target.value.trim(); render(false); }, 120);
+    qTimer = setTimeout(function () {
+      var q = e.target.value.trim(), was = state.m;
+      if (q === state.q) return;
+      state.q = q;
+      if (q) { if (state.week) { state.week = null; syncWeekBtn(); } jumpToSearch(); }
+      render(state.m !== was);
+    }, 250);
   });
 
-  function render(animate) { renderGrid(animate); renderPanel(); }
+  // months (within the calendar's range) that have something matching the search
+  function searchMonths(showsOnly) {
+    var hits = {};
+    function add(a, b) {
+      var ma = Math.max(monthIndex(+a.slice(0, 4), +a.slice(5, 7)), MIN_M);
+      var mb = Math.min(monthIndex(+b.slice(0, 4), +b.slice(5, 7)), MAX_M);
+      for (var k = ma; k <= mb; k++) hits[k] = (hits[k] || 0) + 1;
+    }
+    EVENTS.forEach(function (e) { if (visible(e)) add(e.start, e.end); });
+    if (!showsOnly) OPENS.forEach(function (o) { if (openVisible(o)) add(o.date, o.date); });
+    return Object.keys(hits).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return { m: k, n: hits[k] }; });
+  }
+  // a new search: if this month has nothing, move to the nearest month that does (upcoming first)
+  function jumpToSearch() {
+    // go by the shows themselves; the ticket opens are often in an earlier month
+    var list = searchMonths(true);
+    if (!list.length) list = searchMonths();
+    if (!list.length || list.some(function (x) { return x.m === state.m; })) return;
+    var next = list.filter(function (x) { return x.m >= todayM; })[0] || list[list.length - 1];
+    state.m = next.m;
+    state.selected = null;
+  }
+  function renderHint() {
+    var el = $('qhint');
+    if (!state.q) { el.hidden = true; el.innerHTML = ''; return; }
+    var list = searchMonths();
+    el.hidden = false;
+    if (!list.length) { el.innerHTML = '<b>검색 결과가 없어요.</b> 꺼 둔 장르나 지역 필터가 있는지 확인해 보세요.'; return; }
+    var shown = list.length > 12 ? list.filter(function (x) { return x.m >= todayM; }).slice(0, 12) : list;
+    if (!shown.length) shown = list.slice(-12);
+    el.innerHTML = '<b>검색 결과가 있는 달</b>' + shown.map(function (x) {
+      var yy = Math.floor(x.m / 12), mm = x.m % 12 + 1;
+      var label = (yy !== Math.floor(todayM / 12) ? String(yy).slice(2) + '년 ' : '') + mm + '월';
+      return '<button type="button" data-qm="' + x.m + '"' + (x.m === state.m ? ' aria-current="true"' : '') + '>' + label + '<span>' + x.n + '</span></button>';
+    }).join('');
+  }
+  $('qhint').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-qm]');
+    if (!b) return;
+    state.m = +b.dataset.qm;
+    state.selected = null;
+    render(true);
+  });
+
+  function render(animate) { renderGrid(animate); renderHint(); renderPanel(); }
 
   // ---------- data ----------
   function load() {
