@@ -173,6 +173,48 @@ details.grp .list { margin-top: 8px; }
 .item .venue button { all: unset; cursor: pointer; border-bottom: 1px dashed var(--line); }
 .item .venue button:hover { color: var(--accent); border-color: var(--accent); }
 .qhint .clear { border-style: dashed; color: var(--ink-2); font-weight: 400; }
+/* search suggestions */
+.search { position: relative; }
+.qsug { position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: 280px; z-index: 30; padding: 6px; max-height: 60vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 19, 42, .18); }
+.qsug[hidden] { display: none; }
+.qsug h5 { margin: 6px 8px 4px; font-size: 11px; font-weight: 700; color: var(--ink-2); letter-spacing: .02em; }
+.qsug button { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.qsug button[aria-selected="true"], .qsug button:hover { background: var(--surface-2); }
+.qsug .ic { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; flex-shrink: 0; font-size: 12px; background: var(--surface-2); color: var(--ink-2); }
+.qsug .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; margin: 0 7px; }
+.qsug .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qsug .nm mark { background: none; color: var(--accent); font-weight: 700; }
+.qsug .sub2 { font-size: 12px; color: var(--ink-2); flex-shrink: 0; }
+.qsug .all { color: var(--ink-2); }
+/* sale status badge */
+.item .sb { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 7px; line-height: 18px; }
+.item .sb.pre { background: var(--open); color: #fff; }
+.item .sb.on { background: color-mix(in srgb, var(--g-sp) 16%, transparent); color: var(--g-sp); }
+.item .sb.soon { background: color-mix(in srgb, var(--open) 16%, transparent); color: var(--open); }
+/* monthly stats */
+.st-sec { margin-top: 18px; }
+.st-sec h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.st-sec .cap { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
+.hbar { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar .lb { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar .tr { height: 12px; display: flex; gap: 2px; }
+.hbar .tr i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--c, var(--accent)); min-width: 2px; }
+.hbar .tr i.lite { opacity: .32; }
+.hbar .tr i + i { border-radius: 0 4px 4px 0; }
+.hbar .tr i:first-child:not(:last-child) { border-radius: 0; }
+.hbar .v { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px; min-width: 56px; text-align: right; }
+.hbar .v b { color: var(--ink); font-weight: 600; }
+.cols { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding-top: 16px; }
+.cols .c { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; color: var(--ink-2); }
+.cols .c i { display: block; width: 100%; max-width: 22px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .35; }
+.cols .c.cur i { opacity: 1; }
+.cols .c .n { font-size: 11px; font-variant-numeric: tabular-nums; }
+.cols .c .m { font-size: 11px; }
+.cols .c.cur .m, .cols .c.cur .n { color: var(--ink); font-weight: 700; }
+.legend2 { display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
+.legend2 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--accent); }
+.legend2 span.lite::before { opacity: .32; }
 .dlwrap { position: relative; display: inline-flex; }
 .dlmenu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; min-width: 240px; padding: 6px; display: grid; gap: 2px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 19, 42, .16); }
@@ -277,7 +319,9 @@ details.grp .list { margin-top: 8px; }
   .sep { flex-shrink: 0; }
   .cal-head { flex-wrap: wrap; row-gap: 10px; }
   .cal-head .nav { width: 100%; }
-  .cal-head .nav .tool, .cal-head .nav .dlwrap { flex: 1; }
+  .cal-head .nav { display: contents; }
+  .cal-head .month { flex: 1 1 auto; }
+  .cal-head .nav .tool, .cal-head .nav .dlwrap { flex: 1 1 28%; order: 2; }
   .cal-head .nav .dlwrap .tool { width: 100%; }
   .dlmenu { left: 0; right: auto; }
   .tour .jump { margin-left: auto; }
@@ -376,10 +420,12 @@ footer p { margin: 0 0 6px; }
       <span class="sr">공연장</span>
       <select id="venue"><option value="">모든 공연장</option></select>
     </label>
-    <label class="search">
-      <span class="sr">공연, 경기, 전시 이름이나 장소로 검색</span>
-      <input type="search" id="q" placeholder="공연, 경기, 전시 이름이나 장소로 검색" autocomplete="off">
-    </label>
+    <div class="search">
+      <label><span class="sr">공연, 아티스트, 공연장 이름으로 검색</span>
+      <input type="search" id="q" placeholder="공연, 아티스트, 공연장 이름으로 검색" autocomplete="off"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qsug"></label>
+      <div class="qsug" id="qsug" role="listbox" hidden></div>
+    </div>
     </div>
   </header>
 
@@ -392,6 +438,7 @@ footer p { margin: 0 0 6px; }
         <h2 class="month" id="month" aria-live="polite"></h2>
         <div class="nav">
           <button type="button" id="weekBtn" class="tool" aria-pressed="false">주간 요약</button>
+          <button type="button" id="statsBtn" class="tool" aria-pressed="false">통계</button>
           <span class="dlwrap">
             <button type="button" id="dlBtn" class="tool" aria-haspopup="true" aria-expanded="false">내려받기</button>
             <span class="dlmenu" id="dlMenu" hidden>
@@ -471,7 +518,7 @@ footer p { margin: 0 0 6px; }
   var todayM = monthIndex(now.getFullYear(), now.getMonth() + 1);
 
   var EVENTS = [], OPENS = [], UPDATED = '', MIN_M = todayM, MAX_M = todayM;
-  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '', week: null, venue: '' }; // opens on 서울/수도권
+  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '', week: null, venue: '', stats: false }; // opens on 서울/수도권
   GENRES.forEach(function (g) { state.genres[g.id] = true; });
 
   function setData(data) {
@@ -514,8 +561,10 @@ footer p { margin: 0 0 6px; }
   var AREA_LABEL = { all: '', cap: '서울/수도권 ', etc: '그 외 지역 ' };
   function nameOf(x) { return state.worldOnly && x.world && x.wname ? x.wname : x.title; }
   function venueOf(x) { return state.worldOnly && x.world && x.wvenue ? x.wvenue : x.venue; }
+  function norm(t) { return String(t || '').replace(/[\s·.,'‘’"“”]+/g, '').toLowerCase(); }
   function matches(x) {
-    return (x.title + ' ' + (x.wname || '') + ' ' + (x.venue || '') + ' ' + (x.wvenue || '')).toLowerCase().indexOf(state.q.toLowerCase()) !== -1;
+    if (x._k === undefined) x._k = norm(x.title + (x.wname || '') + (x.venue || '') + (x.wvenue || ''));
+    return x._k.indexOf(norm(state.q)) !== -1;
   }
   // one entry per name as shown, so venues written slightly differently on NOL merge into one
   function venueKey(x) { return (venueOf(x) || x.wvenue || '').replace(/\s+/g, '').toLowerCase(); }
@@ -636,6 +685,7 @@ footer p { margin: 0 0 6px; }
     if (!b) return;
     state.selected = state.selected === b.dataset.date ? null : b.dataset.date;
     if (state.week) { state.week = null; syncWeekBtn(); }
+    if (state.stats) { state.stats = false; syncStatsBtn(); }
     render(false);
   });
 
@@ -763,12 +813,29 @@ footer p { margin: 0 0 6px; }
     }).join('');
     return '<details class="tour"><summary>투어 일정 ' + list.length + '곳</summary><ul>' + rows + '</ul></details>';
   }
+  // where the product stands right now: a presale running, an open coming, or on sale
+  function saleBadge(e) {
+    var sales = e.sales || [];
+    var live = sales.filter(function (x) { return x.start <= NOW && (!x.end || x.end >= NOW); })[0];
+    if (live) return '<span class="sb pre" title="' + esc(fmtSpan(live.start, live.end)) + '">' + esc(live.label) + ' 중</span>';
+    var next = sales.map(function (x) { return { at: x.start, label: x.label }; });
+    if (e.open) next.push({ at: e.open, label: sales.length ? '일반예매' : '티켓 오픈' });
+    next = next.filter(function (x) { return x.at > NOW; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; })[0];
+    var opened = (e.open && e.open <= NOW) || sales.some(function (x) { return x.start <= NOW; });
+    if (next && !opened) {
+      var dd = Math.round((parse(next.at.slice(0, 10)) - parse(TODAY)) / 864e5);
+      var when = dd === 0 ? '오늘 ' + next.at.slice(11, 16) : dd === 1 ? '내일 ' + next.at.slice(11, 16) : 'D-' + dd;
+      return '<span class="sb soon" title="' + esc(fmtAt(next.at)) + '">' + esc(next.label) + ' ' + when + '</span>';
+    }
+    if (opened) return '<span class="sb on">예매 중</span>' + (next ? '<span class="sb soon" title="' + esc(fmtAt(next.at)) + '">' + esc(next.label) + ' ' + fmt(next.at.slice(0, 10)) + '</span>' : '');
+    return '';
+  }
   function itemHTML(e, withJump) {
     var acts = linksHTML(e);
     if (withJump) acts += '<button type="button" class="jump" data-jump="' + e.start + '">달력에서 보기</button>';
     return '<article class="item" style="--c:var(--g-' + e.genre + ')">' + thumbHTML(e, genreName(e.genre)) + '<div class="body">' +
       '<div class="row"><span class="tag">' + esc(genreName(e.genre)) + '</span><span>' + fmtRange(e.start, e.end) + '</span>' +
-        (e.end < TODAY ? '<span class="ended">종료</span>' : '') + '</div>' +
+        (e.end < TODAY ? '<span class="ended">종료</span>' : saleBadge(e)) + '</div>' +
       '<h4>' + esc(nameOf(e)) + '</h4>' + krLine(e) +
       '<p class="venue"><button type="button" data-venue="' + esc(venueKey(e)) + '" title="이 공연장 일정만 보기">' + esc(venueOf(e)) + '</button></p>' + whenHTML(e) + salesHTML(e) + tourHTML(e) +
       (e.run ? '<p class="note">' + (CONCERT[e.genre] ? '기간 중 일부 날짜에만 공연해요. 회차는 예매 페이지에서 확인하세요.' : '기간 내내 운영해요. 회차와 휴무일은 예매 페이지에서 확인하세요.') + '</p>' : '') +
@@ -1093,8 +1160,112 @@ footer p { margin: 0 0 6px; }
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
+  // ---- monthly statistics ----
+  var MAJOR_LABELS = ['KSPO DOME', '고척스카이돔', '서울월드컵경기장', '잠실', '인스파이어 아레나', '킨텍스', '고양종합운동장', '올림픽홀',
+    '핸드볼경기장', '장충체육관', '우리금융아트홀', '블루스퀘어', '샤롯데씨어터', '예술의전당', '세종문화회관', '코엑스', '벡스코', '엑스코', '드림씨어터'];
+  var REGIONS = [[/seoul|서울/i, '서울'], [/gyeonggi|경기/i, '경기'], [/incheon|인천/i, '인천'], [/busan|부산/i, '부산'], [/daegu|대구/i, '대구'],
+    [/gwangju|광주/i, '광주'], [/daejeon|대전/i, '대전'], [/ulsan|울산/i, '울산'], [/sejong|세종/i, '세종'], [/gangwon|강원/i, '강원'],
+    [/chungbuk|chungcheongbuk|충북|충청북/i, '충북'], [/chungnam|chungcheongnam|충남|충청남/i, '충남'], [/jeonbuk|jeollabuk|전북|전라북/i, '전북'],
+    [/jeonnam|jeollanam|전남|전라남/i, '전남'], [/gyeongbuk|gyeongsangbuk|경북|경상북/i, '경북'], [/gyeongnam|gyeongsangnam|경남|경상남/i, '경남'], [/jeju|제주/i, '제주']];
+  function regionOf(e) {
+    var r = (e.region || '') + ' ' + (e.venue || '') + ' ' + (e.wvenue || '');
+    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i][0].test(e.region || '')) return REGIONS[i][1];
+    for (i = 0; i < REGIONS.length; i++) if (REGIONS[i][0].test(r)) return REGIONS[i][1];
+    return '기타';
+  }
+  function monthBounds(mi) {
+    var y = Math.floor(mi / 12), m = mi % 12 + 1;
+    return { a: ymd(y, m, 1), b: ymd(y, m, new Date(y, m, 0).getDate()), y: y, m: m };
+  }
+  // Stats count every product on NOL (both sellers, all regions) so shares are comparable; only the genre chips apply
+  function statPool(mi) {
+    var r = monthBounds(mi);
+    return EVENTS.filter(function (e) { return state.genres[e.genre] && e.start <= r.b && e.end >= r.a; });
+  }
+  function hbar(label, parts, total, valueHTML, color, tip) {
+    var w = function (n) { return total ? (n / total * 100).toFixed(1) + '%' : '0'; };
+    return '<div class="hbar" title="' + esc(tip || '') + '"><span class="lb">' + esc(label) + '</span><span class="tr" style="--c:' + (color || 'var(--accent)') + '">' +
+      parts.map(function (p) { return p.n ? '<i' + (p.lite ? ' class="lite"' : '') + ' style="width:' + w(p.n) + '"></i>' : ''; }).join('') +
+      '</span><span class="v">' + valueHTML + '</span></div>';
+  }
+  function statsHTML() {
+    var r = monthBounds(state.m), pool = statPool(state.m);
+    var world = pool.filter(function (e) { return e.world; }).length;
+    var rate = pool.length ? Math.round(world / pool.length * 100) : 0;
+    var opens = OPENS.filter(function (o) { return state.genres[o.genre] && o.date >= r.a && o.date <= r.b; }).length;
+    var html = '<h2>' + r.y + '년 ' + r.m + '월 통계</h2><p class="meta">NOL 전체(국내 NOL + NOL World), 전국 기준이에요. 위쪽 장르 선택만 반영돼요. ‹ › 로 달을 넘기면 통계도 바뀌어요.</p>';
+    html += '<div class="stats">' +
+      '<div class="stat"><div class="n">' + pool.length + '</div><div class="l">이달 열리는 공연·경기·전시</div></div>' +
+      '<div class="stat"><div class="n">' + rate + '%</div><div class="l">NOL World 등록률 (' + world + '개)</div></div>' +
+      '<div class="stat"><div class="n">' + opens + '</div><div class="l">이달 티켓 오픈 (선예매 포함)</div></div>' +
+      '<div class="stat"><div class="n">' + pool.filter(function (e) { return e.genre === 'i'; }).length + '</div><div class="l">내한 공연</div></div></div>';
+
+    // month trend
+    var from = Math.max(MIN_M, state.m - 6), to = Math.min(MAX_M, from + 11);
+    from = Math.max(MIN_M, to - 11);
+    var trend = [];
+    for (var k = from; k <= to; k++) trend.push({ m: k, n: statPool(k).length });
+    var top = Math.max.apply(null, trend.map(function (t) { return t.n; }).concat([1]));
+    html += '<section class="st-sec"><h3>월별 공연 수</h3><p class="cap">막대를 누르면 그 달 통계로 넘어가요. 앞으로의 달은 등록이 늘면서 숫자가 커져요.</p><div class="cols">' +
+      trend.map(function (t) {
+        var mm = t.m % 12 + 1;
+        return '<button type="button" class="c' + (t.m === state.m ? ' cur' : '') + '" data-stm="' + t.m + '" title="' + Math.floor(t.m / 12) + '년 ' + mm + '월 ' + t.n + '개">' +
+          '<span class="n">' + t.n + '</span><i style="height:' + Math.max(2, Math.round(t.n / top * 70)) + 'px"></i><span class="m">' + mm + '월</span></button>';
+      }).join('') + '</div></section>';
+
+    // genres, with the NOL World share inside each bar
+    var byG = GENRES.map(function (g) {
+      var list = pool.filter(function (e) { return e.genre === g.id; });
+      return { g: g, n: list.length, w: list.filter(function (e) { return e.world; }).length };
+    }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
+    var gmax = Math.max.apply(null, byG.map(function (x) { return x.n; }).concat([1]));
+    html += '<section class="st-sec"><h3>장르별 공연 수와 NOL World 등록</h3>' +
+      '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>' +
+      byG.map(function (x) {
+        return hbar(x.g.name, [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
+          '<b>' + x.n + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
+          x.g.name + ' ' + x.n + '개 중 NOL World ' + x.w + '개');
+      }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
+
+    // regions
+    var reg = {};
+    pool.forEach(function (e) { var k = regionOf(e); reg[k] = (reg[k] || 0) + 1; });
+    var regs = Object.keys(reg).map(function (k) { return { k: k, n: reg[k] }; }).sort(function (a, b) { return b.n - a.n; });
+    if (regs.length > 8) {
+      var other = regs.slice(7).reduce(function (a, x) { return a + x.n; }, 0);
+      regs = regs.slice(0, 7).concat([{ k: '그 외', n: other }]);
+    }
+    var cap = ['서울', '경기', '인천'].reduce(function (a, k) { return a + (reg[k] || 0); }, 0);
+    html += '<section class="st-sec"><h3>지역 비율</h3><p class="cap">서울/수도권 ' + (pool.length ? Math.round(cap / pool.length * 100) : 0) + '% · 그 외 지역 ' +
+      (pool.length ? 100 - Math.round(cap / pool.length * 100) : 0) + '%</p>' +
+      regs.map(function (x) {
+        return hbar(x.k, [{ n: x.n }], regs[0].n, '<b>' + x.n + '</b> · ' + Math.round(x.n / pool.length * 100) + '%', null, x.k + ' ' + x.n + '개');
+      }).join('') + '</section>';
+
+    // major venues: days in the month with at least one show
+    var days = new Date(r.y, r.m, 0).getDate(), use = {};
+    pool.forEach(function (e) {
+      var i = venueRank(e);
+      if (i >= MAJOR_VENUES.length) return;
+      use[i] = use[i] || {};
+      var a = e.start < r.a ? r.a : e.start, b = e.end > r.b ? r.b : e.end;
+      for (var d = a; d <= b; d = addDays(d, 1)) use[i][d] = 1;
+    });
+    var vs = Object.keys(use).map(function (i) { return { i: +i, n: Object.keys(use[i]).length }; }).sort(function (a, b) { return b.n - a.n || a.i - b.i; });
+    html += '<section class="st-sec"><h3>주요 공연장 가동일</h3><p class="cap">이달 ' + days + '일 중 공연이 있는 날 수예요. 장기 공연은 기간 전체를 셌어요.</p>' +
+      vs.map(function (x) {
+        return hbar(MAJOR_LABELS[x.i] || '', [{ n: x.n }, { n: days - x.n, lite: true }], days, '<b>' + x.n + '일</b>', null,
+          (MAJOR_LABELS[x.i] || '') + ' ' + days + '일 중 ' + x.n + '일');
+      }).join('') + (vs.length ? '' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
+    return html;
+  }
+
   function renderPanel() {
     var html = '';
+    if (state.stats) {
+      panelEl.innerHTML = statsHTML();
+      return;
+    }
     if (state.week && !state.q) {
       panelEl.innerHTML = weekHTML();
       return;
@@ -1197,6 +1368,7 @@ footer p { margin: 0 0 6px; }
     var s = b.dataset.jump;
     state.week = null;
     syncWeekBtn();
+    state.stats = false; syncStatsBtn();
     state.q = '';
     $('q').value = '';
     state.m = Math.min(Math.max(monthIndex(+s.slice(0, 4), +s.slice(5, 7)), MIN_M), MAX_M);
@@ -1215,6 +1387,7 @@ footer p { margin: 0 0 6px; }
   }
   function syncWeekBtn() { $('weekBtn').setAttribute('aria-pressed', String(!!state.week)); }
   $('weekBtn').addEventListener('click', function () {
+    if (state.stats) { state.stats = false; syncStatsBtn(); }
     if (state.week) { state.week = null; }
     else {
       state.week = mondayOf(state.selected || (state.m === todayM ? TODAY : ymd(Math.floor(state.m / 12), state.m % 12 + 1, 1)));
@@ -1232,6 +1405,19 @@ footer p { margin: 0 0 6px; }
   });
   document.addEventListener('click', function (e) { if (!e.target.closest('.dlwrap')) closeDl(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDl(); });
+  function syncStatsBtn() { $('statsBtn').setAttribute('aria-pressed', String(state.stats)); }
+  $('statsBtn').addEventListener('click', function () {
+    state.stats = !state.stats;
+    if (state.stats) { state.week = null; syncWeekBtn(); state.selected = null; }
+    syncStatsBtn();
+    render(false);
+  });
+  panelEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-stm]');
+    if (!b) return;
+    state.m = +b.dataset.stm;
+    renderGrid(true); renderHint(); renderPanel();
+  });
   $('csvBtn').addEventListener('click', function () { closeDl(); exportCSV(); });
   $('imgBtn').addEventListener('click', function () { closeDl(); exportImage(); });
   $('prev').addEventListener('click', function () { go(-1); });
@@ -1243,13 +1429,108 @@ footer p { margin: 0 0 6px; }
     render(true);
   });
   var qTimer;
+  // suggestions under the search box: venues and shows (artists) that match what is typed
+  var sugIdx = -1, sugItems = [];
+  function hl(text, q) {
+    // highlight the typed part, ignoring spaces
+    var nq = norm(q), map = [], flat = '';
+    for (var i = 0; i < text.length; i++) { var c = norm(text[i]); if (c) { flat += c; map.push(i); } }
+    var at = flat.indexOf(nq);
+    if (at < 0 || !nq) return esc(text);
+    var a = map[at], b = map[at + nq.length - 1] + 1;
+    return esc(text.slice(0, a)) + '<mark>' + esc(text.slice(a, b)) + '</mark>' + esc(text.slice(b));
+  }
+  function buildSuggestions(q) {
+    var nq = norm(q), out = [];
+    if (!nq) return out;
+    var vk = {}, vs = [];
+    EVENTS.forEach(function (e) {
+      if (e.end < TODAY || !inMode(e) || !state.genres[e.genre]) return;
+      var k = venueKey(e);
+      if (!k || norm((e.venue || '') + ' ' + (e.wvenue || '')).indexOf(nq) < 0) return;
+      if (!vk[k]) { vk[k] = { k: k, name: venueOf(e), n: 0, pre: norm(venueOf(e)).indexOf(nq) === 0 }; vs.push(vk[k]); }
+      vk[k].n++;
+    });
+    vs.sort(function (a, b) { return (b.pre - a.pre) || (b.n - a.n); });
+    vs.slice(0, 5).forEach(function (v) { out.push({ type: 'venue', v: v }); });
+    var seen = {}, ss = [];
+    EVENTS.filter(function (e) { return e.end >= TODAY && inMode(e) && state.genres[e.genre] && atVenue(e) && norm(e.title + ' ' + (e.wname || '')).indexOf(nq) >= 0; })
+      .sort(byStart).forEach(function (e) {
+        var key = tourKey(nameOf(e)) || nameOf(e);
+        if (seen[key]) { seen[key].n++; return; }
+        seen[key] = { e: e, n: 1, pre: norm(nameOf(e)).indexOf(nq) === 0 };
+        ss.push(seen[key]);
+      });
+    ss.sort(function (a, b) { return (b.pre - a.pre) || (a.e.start < b.e.start ? -1 : 1); });
+    ss.slice(0, 6).forEach(function (x) { out.push({ type: 'show', e: x.e, n: x.n }); });
+    return out;
+  }
+  function renderSuggestions() {
+    var box = $('qsug'), q = $('q').value.trim();
+    sugItems = document.activeElement === $('q') ? buildSuggestions(q) : [];
+    sugIdx = -1;
+    if (!sugItems.length) { box.hidden = true; box.innerHTML = ''; $('q').setAttribute('aria-expanded', 'false'); return; }
+    var html = '', last = '';
+    sugItems.forEach(function (it, i) {
+      if (it.type !== last) { html += '<h5>' + (it.type === 'venue' ? '공연장 · 누르면 이 공연장만 보기' : '공연 · 아티스트 · 누르면 그 날짜로 이동') + '</h5>'; last = it.type; }
+      if (it.type === 'venue') {
+        html += '<button type="button" role="option" id="sug' + i + '" data-sug="' + i + '"><span class="ic">◎</span><span class="nm">' + hl(it.v.name, q) +
+          '</span><span class="sub2">예정 ' + it.v.n + '</span></button>';
+      } else {
+        var e = it.e;
+        html += '<button type="button" role="option" id="sug' + i + '" data-sug="' + i + '" style="--c:var(--g-' + e.genre + ')"><span class="dot"></span><span class="nm">' + hl(nameOf(e), q) +
+          '</span><span class="sub2">' + fmt(e.start < TODAY ? TODAY : e.start) + (it.n > 1 ? ' 외 ' + (it.n - 1) + '곳' : '') + '</span></button>';
+      }
+    });
+    box.innerHTML = html;
+    box.hidden = false;
+    $('q').setAttribute('aria-expanded', 'true');
+  }
+  function pickSuggestion(i) {
+    var it = sugItems[i];
+    if (!it) return;
+    $('qsug').hidden = true;
+    $('q').value = ''; state.q = '';
+    if (it.type === 'venue') { $('q').blur(); setVenue(it.v.k); return; }
+    var e = it.e, d = e.start < TODAY ? TODAY : e.start;
+    state.week = null; syncWeekBtn(); state.stats = false; syncStatsBtn();
+    state.m = monthIndex(+d.slice(0, 4), +d.slice(5, 7));
+    state.selected = d;
+    $('q').blur();
+    render(true);
+    var el = document.querySelector('.day[data-date="' + d + '"]');
+    if (el && window.innerWidth < 1000) panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('qsug').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('qsug').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-sug]');
+    if (b) pickSuggestion(+b.dataset.sug);
+  });
+  $('q').addEventListener('keydown', function (e) {
+    if ($('qsug').hidden) return;
+    var n = sugItems.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      sugIdx = e.key === 'ArrowDown' ? (sugIdx + 1) % n : (sugIdx <= 0 ? n - 1 : sugIdx - 1);
+      $('qsug').querySelectorAll('[data-sug]').forEach(function (b, i) { b.setAttribute('aria-selected', String(i === sugIdx)); });
+      var cur = $('sug' + sugIdx);
+      if (cur) { cur.scrollIntoView({ block: 'nearest' }); $('q').setAttribute('aria-activedescendant', cur.id); }
+    } else if (e.key === 'Enter' && sugIdx >= 0) {
+      e.preventDefault(); pickSuggestion(sugIdx);
+    } else if (e.key === 'Escape') {
+      $('qsug').hidden = true;
+    }
+  });
+  $('q').addEventListener('focus', renderSuggestions);
+  $('q').addEventListener('blur', function () { setTimeout(function () { $('qsug').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }, 120); });
+  $('q').addEventListener('input', renderSuggestions);
   $('q').addEventListener('input', function (e) {
     clearTimeout(qTimer);
     qTimer = setTimeout(function () {
       var q = e.target.value.trim(), was = state.m;
       if (q === state.q) return;
       state.q = q;
-      if (q) { if (state.week) { state.week = null; syncWeekBtn(); } jumpToSearch(); }
+      if (q) { if (state.week) { state.week = null; syncWeekBtn(); } if (state.stats) { state.stats = false; syncStatsBtn(); } jumpToSearch(); }
       render(state.m !== was);
     }, 250);
   });
