@@ -196,11 +196,13 @@ details.grp .list { margin-top: 8px; }
 .st-sec { margin-top: 18px; }
 .st-sec h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
 .st-sec .cap { margin: -4px 0 8px; font-size: 12px; color: var(--ink-2); }
-.hbar { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+.hbar { display: grid; grid-template-columns: 104px 1fr auto; gap: 8px; align-items: center; font-size: 13px; margin: 5px 0; }
 .hbar .lb { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hbar .tr { height: 12px; display: flex; gap: 2px; }
 .hbar .tr i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--c, var(--accent)); min-width: 2px; }
 .hbar .tr i.lite { opacity: .32; }
+.hbar .tr i.mid { opacity: .62; }
+.legend2 span.mid::before { opacity: .62; }
 .hbar .tr i + i { border-radius: 0 4px 4px 0; }
 .hbar .tr i:first-child:not(:last-child) { border-radius: 0; }
 .hbar .v { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 12px; min-width: 56px; text-align: right; }
@@ -750,7 +752,9 @@ footer p { margin: 0 0 6px; }
     /KSPO\s*DOME|체조경기장/i,
     /고척|Gocheok/i,
     /서울월드컵경기장|상암월드컵|Seoul World Cup Stadium/i,
-    /잠실|Jamsil/i,
+    /잠실\s*실내\s*체육관|Jamsil\s*Indoor/i,
+    /잠실[^,/·]{0,10}주\s*경기장|Jamsil\s*(Sports\s*Complex\s*)?(Olympic\s*)?(Main\s*)?Stadium/i,
+    /잠실[^,/·]{0,10}야구장|Jamsil\s*Baseball/i,
     /인스파이어|INSPIRE/i,
     /킨텍스|KINTEX/i,
     /고양종합운동장|고양체육관|Goyang (Stadium|Gymnasium)/i,
@@ -1161,7 +1165,7 @@ footer p { margin: 0 0 6px; }
   }
 
   // ---- monthly statistics ----
-  var MAJOR_LABELS = ['KSPO DOME', '고척스카이돔', '서울월드컵경기장', '잠실', '인스파이어 아레나', '킨텍스', '고양종합운동장', '올림픽홀',
+  var MAJOR_LABELS = ['KSPO DOME', '고척스카이돔', '서울월드컵경기장', '잠실실내체육관', '잠실종합운동장 주경기장', '잠실야구장', '인스파이어 아레나', '킨텍스', '고양종합운동장', '올림픽홀',
     '핸드볼경기장', '장충체육관', '우리금융아트홀', '블루스퀘어', '샤롯데씨어터', '예술의전당', '세종문화회관', '코엑스', '벡스코', '엑스코', '드림씨어터'];
   var REGIONS = [[/seoul|서울/i, '서울'], [/gyeonggi|경기/i, '경기'], [/incheon|인천/i, '인천'], [/busan|부산/i, '부산'], [/daegu|대구/i, '대구'],
     [/gwangju|광주/i, '광주'], [/daejeon|대전/i, '대전'], [/ulsan|울산/i, '울산'], [/sejong|세종/i, '세종'], [/gangwon|강원/i, '강원'],
@@ -1178,25 +1182,28 @@ footer p { margin: 0 0 6px; }
     return { a: ymd(y, m, 1), b: ymd(y, m, new Date(y, m, 0).getDate()), y: y, m: m };
   }
   // Stats count every product on NOL (both sellers, all regions) so shares are comparable; only the genre chips apply
-  function statPool(mi) {
+  function statPool(mi, all) {
     var r = monthBounds(mi);
-    return EVENTS.filter(function (e) { return state.genres[e.genre] && e.start <= r.b && e.end >= r.a; });
+    return EVENTS.filter(function (e) { return (all || !state.worldOnly || e.world) && state.genres[e.genre] && e.start <= r.b && e.end >= r.a; });
   }
   function hbar(label, parts, total, valueHTML, color, tip) {
     var w = function (n) { return total ? (n / total * 100).toFixed(1) + '%' : '0'; };
     return '<div class="hbar" title="' + esc(tip || '') + '"><span class="lb">' + esc(label) + '</span><span class="tr" style="--c:' + (color || 'var(--accent)') + '">' +
-      parts.map(function (p) { return p.n ? '<i' + (p.lite ? ' class="lite"' : '') + ' style="width:' + w(p.n) + '"></i>' : ''; }).join('') +
+      parts.map(function (p) { return p.n ? '<i' + (p.lite ? ' class="lite"' : p.mid ? ' class="mid"' : '') + ' style="width:' + w(p.n) + '"></i>' : ''; }).join('') +
       '</span><span class="v">' + valueHTML + '</span></div>';
   }
   function statsHTML() {
-    var r = monthBounds(state.m), pool = statPool(state.m);
-    var world = pool.filter(function (e) { return e.world; }).length;
-    var rate = pool.length ? Math.round(world / pool.length * 100) : 0;
-    var opens = OPENS.filter(function (o) { return state.genres[o.genre] && o.date >= r.a && o.date <= r.b; }).length;
-    var html = '<h2>' + r.y + '년 ' + r.m + '월 통계</h2><p class="meta">NOL 전체(국내 NOL + NOL World), 전국 기준이에요. 위쪽 장르 선택만 반영돼요. ‹ › 로 달을 넘기면 통계도 바뀌어요.</p>';
+    var r = monthBounds(state.m), pool = statPool(state.m), all = statPool(state.m, true);
+    var world = all.filter(function (e) { return e.world; }).length;
+    var rate = all.length ? Math.round(world / all.length * 100) : 0;
+    var opens = OPENS.filter(function (o) { return (!state.worldOnly || o.world) && state.genres[o.genre] && o.date >= r.a && o.date <= r.b; }).length;
+    var scope = state.worldOnly ? 'NOL World 판매' : 'NOL 전체';
+    var html = '<h2>' + r.y + '년 ' + r.m + '월 통계 · ' + scope + '</h2><p class="meta">' +
+      (state.worldOnly ? 'NOL World에서 파는 상품만 셌어요. ‘NOL 전체’를 누르면 국내 NOL 상품까지 함께 보여요.' : '국내 NOL과 NOL World 상품을 모두 셌어요. ‘NOL World 판매’를 누르면 NOL World 상품만 보여요.') +
+      ' 전국 기준이고, 장르 선택이 반영돼요. ‹ › 로 달을 넘기면 통계도 바뀌어요.</p>';
     html += '<div class="stats">' +
       '<div class="stat"><div class="n">' + pool.length + '</div><div class="l">이달 열리는 공연·경기·전시</div></div>' +
-      '<div class="stat"><div class="n">' + rate + '%</div><div class="l">NOL World 등록률 (' + world + '개)</div></div>' +
+      '<div class="stat"><div class="n">' + rate + '%</div><div class="l">NOL World 등록률 (국내 NOL ' + all.length + '개 중 ' + world + '개)</div></div>' +
       '<div class="stat"><div class="n">' + opens + '</div><div class="l">이달 티켓 오픈 (선예매 포함)</div></div>' +
       '<div class="stat"><div class="n">' + pool.filter(function (e) { return e.genre === 'i'; }).length + '</div><div class="l">내한 공연</div></div></div>';
 
@@ -1204,7 +1211,7 @@ footer p { margin: 0 0 6px; }
     var from = Math.max(MIN_M, state.m - 6), to = Math.min(MAX_M, from + 11);
     from = Math.max(MIN_M, to - 11);
     var trend = [];
-    for (var k = from; k <= to; k++) trend.push({ m: k, n: statPool(k).length });
+    for (var k = from; k <= to; k++) trend.push({ m: k, n: statPool(k).length, all: statPool(k, true).length });
     var top = Math.max.apply(null, trend.map(function (t) { return t.n; }).concat([1]));
     html += '<section class="st-sec"><h3>월별 공연 수</h3><p class="cap">막대를 누르면 그 달 통계로 넘어가요. 앞으로의 달은 등록이 늘면서 숫자가 커져요.</p><div class="cols">' +
       trend.map(function (t) {
@@ -1215,17 +1222,27 @@ footer p { margin: 0 0 6px; }
 
     // genres, with the NOL World share inside each bar
     var byG = GENRES.map(function (g) {
-      var list = pool.filter(function (e) { return e.genre === g.id; });
+      var list = all.filter(function (e) { return e.genre === g.id; });
       return { g: g, n: list.length, w: list.filter(function (e) { return e.world; }).length };
     }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
     var gmax = Math.max.apply(null, byG.map(function (x) { return x.n; }).concat([1]));
-    html += '<section class="st-sec"><h3>장르별 공연 수와 NOL World 등록</h3>' +
-      '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>' +
-      byG.map(function (x) {
-        return hbar(x.g.name, [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
-          '<b>' + x.n + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
-          x.g.name + ' ' + x.n + '개 중 NOL World ' + x.w + '개');
-      }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
+    if (state.worldOnly) {
+      byG = byG.filter(function (x) { return x.w; }).sort(function (a, b) { return b.w - a.w; });
+      gmax = Math.max.apply(null, byG.map(function (x) { return x.w; }).concat([1]));
+      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 같은 장르 국내 NOL 상품 중 NOL World에 등록된 비율이에요.</p>' +
+        byG.map(function (x) {
+          return hbar(x.g.name, [{ n: x.w }], gmax, '<b>' + x.w + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
+            x.g.name + ' NOL World ' + x.w + '개 (국내 NOL ' + x.n + '개 중)');
+        }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
+    } else {
+      html += '<section class="st-sec"><h3>장르별 공연 수와 NOL World 등록</h3>' +
+        '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>' +
+        byG.map(function (x) {
+          return hbar(x.g.name, [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
+            '<b>' + x.n + '</b> · ' + Math.round(x.w / x.n * 100) + '%', 'var(--g-' + x.g.id + ')',
+            x.g.name + ' ' + x.n + '개 중 NOL World ' + x.w + '개');
+        }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
+    }
 
     // regions
     var reg = {};
@@ -1243,19 +1260,25 @@ footer p { margin: 0 0 6px; }
       }).join('') + '</section>';
 
     // major venues: days in the month with at least one show
+    // short = concerts, matches and other shows of a week or less; long = musicals, exhibitions and other runs
     var days = new Date(r.y, r.m, 0).getDate(), use = {};
     pool.forEach(function (e) {
       var i = venueRank(e);
       if (i >= MAJOR_VENUES.length) return;
-      use[i] = use[i] || {};
+      use[i] = use[i] || { s: {}, l: {} };
       var a = e.start < r.a ? r.a : e.start, b = e.end > r.b ? r.b : e.end;
-      for (var d = a; d <= b; d = addDays(d, 1)) use[i][d] = 1;
+      for (var d = a; d <= b; d = addDays(d, 1)) use[i][e.run ? 'l' : 's'][d] = 1;
     });
-    var vs = Object.keys(use).map(function (i) { return { i: +i, n: Object.keys(use[i]).length }; }).sort(function (a, b) { return b.n - a.n || a.i - b.i; });
-    html += '<section class="st-sec"><h3>주요 공연장 가동일</h3><p class="cap">이달 ' + days + '일 중 공연이 있는 날 수예요. 장기 공연은 기간 전체를 셌어요.</p>' +
+    var vs = Object.keys(use).map(function (i) {
+      var u = use[i], s = Object.keys(u.s).length, t = Object.keys(Object.assign({}, u.s, u.l)).length;
+      return { i: +i, s: s, t: t };
+    }).sort(function (a, b) { return b.s - a.s || b.t - a.t || a.i - b.i; });
+    html += '<section class="st-sec"><h3>주요 공연장 가동일</h3><p class="cap">이달 ' + days + '일 중 공연이 있는 날 수예요. 단기 공연(콘서트·경기·팬미팅 등 7일 이하)이 많은 순이에요.</p>' +
+      '<div class="legend2"><span>단기 공연이 있는 날</span><span class="mid">장기 공연·전시만 있는 날</span></div>' +
       vs.map(function (x) {
-        return hbar(MAJOR_LABELS[x.i] || '', [{ n: x.n }, { n: days - x.n, lite: true }], days, '<b>' + x.n + '일</b>', null,
-          (MAJOR_LABELS[x.i] || '') + ' ' + days + '일 중 ' + x.n + '일');
+        return hbar(MAJOR_LABELS[x.i] || '', [{ n: x.s }, { n: x.t - x.s, mid: true }, { n: days - x.t, lite: true }], days,
+          '단기 <b>' + x.s + '</b> · 전체 ' + x.t + '일', null,
+          (MAJOR_LABELS[x.i] || '') + ': ' + days + '일 중 단기 공연 ' + x.s + '일, 장기 공연·전시 포함 ' + x.t + '일');
       }).join('') + (vs.length ? '' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
     return html;
   }
