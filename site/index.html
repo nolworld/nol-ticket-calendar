@@ -81,6 +81,9 @@ button, input { font: inherit; color: inherit; }
 .top { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; }
 .top h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
 .top .sub { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.top .stale { margin: 6px 0 0; display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--open) 14%, transparent); color: var(--open); }
+.top .stale[hidden] { display: none; }
 .ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .segs { display: flex; gap: 10px; }
 .mode button { white-space: nowrap; }
@@ -228,6 +231,14 @@ details.grp .list { margin-top: 8px; }
 .vstrip.vhead .cells span { font-size: 10px; color: var(--ink-2); text-align: center; font-variant-numeric: tabular-nums; overflow: visible; white-space: nowrap; }
 .vstrip.vhead .cells span.sun { color: var(--sun); }
 .vstrip.vhead .cells span.sat { color: var(--sat); }
+.st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.st-head .tool { flex-shrink: 0; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
+.st-head .tool:hover { background: var(--surface-2); }
+.stat .cmpl { color: var(--ink-2); font-size: 12px; }
+.cap.yoy { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+.hbar .dl { font-size: 11px; color: var(--ink-2); margin-left: 2px; }
+.hbar .dl.up::first-letter, .hbar .dl.down::first-letter { font-size: 9px; }
+.cols .c.part i { opacity: .15; }
 .legend2 { display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
 .legend2 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--accent); }
 .legend2 span.lite::before { opacity: .32; }
@@ -419,6 +430,7 @@ footer p { margin: 0 0 6px; }
     <div>
       <h1><img class="logo logo-light" src="data:image/png;base64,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" alt="NOL" width="69" height="26"><img class="logo logo-dark" src="data:image/png;base64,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" alt="NOL" width="69" height="26">티켓 캘린더<button type="button" id="themeBtn" class="themebtn" aria-label="다크 모드로 보기" title="다크 모드로 보기"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button></h1>
       <p class="sub" id="sub"></p>
+      <p class="stale" id="stale" role="status" hidden></p>
     </div>
     <div class="ctl">
     <div class="segs">
@@ -620,7 +632,18 @@ footer p { margin: 0 0 6px; }
   }
   function opensOn(date) { return OPENS.filter(function (o) { return openVisible(o) && o.date === date; }); }
 
+  // Daily update runs around 05:20 KST; warn when this morning's update hasn't landed
+  function staleNote() {
+    var u = new Date(UPDATED);
+    if (isNaN(u)) return '';
+    var now = new Date(), hours = (now - u) / 36e5;
+    var morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 5, 0);
+    var late = hours > 26 || (now.getHours() >= 9 && u < morning);
+    return late ? '마지막 업데이트가 ' + (hours >= 48 ? Math.floor(hours / 24) + '일' : Math.floor(hours) + '시간') + ' 전이에요. 오늘 아침 업데이트가 늦어지고 있어요.' : '';
+  }
   function renderSub() {
+    var warn = staleNote(), w = $('stale');
+    w.hidden = !warn; w.textContent = warn ? '⚠ ' + warn : '';
     $('sub').textContent = AREA_LABEL[state.area] + (state.worldOnly ? 'NOL World 판매 일정 ' : 'NOL 전체 일정 ') + EVENTS.filter(inMode).length + '개와 티켓 오픈 ' +
       OPENS.filter(function (o) { return inMode(o) && o.date >= TODAY; }).length + '건 · ' + updatedLabel(UPDATED) + ' 업데이트';
   }
@@ -1233,59 +1256,45 @@ footer p { margin: 0 0 6px; }
       parts.map(function (p) { return p.n ? '<i' + (p.lite ? ' class="lite"' : p.mid ? ' class="mid"' : '') + ' style="width:' + w(p.n) + '"></i>' : ''; }).join('') +
       '</span><span class="v">' + valueHTML + '</span></div>';
   }
-  function statsHTML() {
-    var r = monthBounds(state.m), pool = statPool(state.m), all = statPool(state.m, true);
+  // Ended shows are kept from the day the archive started, so months before it are only partly known
+  var ARCHIVE_SINCE = '2026-10-27';
+  function comparable(mi) { return mi >= MIN_M && monthBounds(mi).a >= ARCHIVE_SINCE; }
+  function delta(now, before) {
+    var d = now - before;
+    return { d: d, txt: d > 0 ? '▲' + d : d < 0 ? '▼' + (-d) : '±0' };
+  }
+  function computeStats(mi) {
+    var r = monthBounds(mi), pool = statPool(mi), all = statPool(mi, true);
     var world = all.filter(function (e) { return e.world; }).length;
-    var rate = all.length ? Math.round(world / all.length * 100) : 0;
-    var opens = OPENS.filter(function (o) { return (!state.worldOnly || o.world) && state.genres[o.genre] && o.date >= r.a && o.date <= r.b; }).length;
-    var scope = state.worldOnly ? 'NOL World 판매' : 'NOL 전체';
-    var html = '<h2>' + r.y + '년 ' + r.m + '월 통계 · ' + scope + '</h2><p class="meta">' +
-      (state.worldOnly ? 'NOL World에서 파는 상품만 셌어요. ‘NOL 전체’를 누르면 국내 NOL 상품까지 함께 보여요.' : '국내 NOL과 NOL World 상품을 모두 셌어요. ‘NOL World 판매’를 누르면 NOL World 상품만 보여요.') +
-      ' 전국 기준이고, 장르 선택이 반영돼요. ‹ › 로 달을 넘기면 통계도 바뀌어요.</p>';
-    html += '<div class="stats">' +
-      '<div class="stat"><div class="n">' + pool.length + '</div><div class="l">이달 열리는 공연·경기·전시</div></div>' +
-      '<div class="stat"><div class="n">' + rate + '%</div><div class="l">NOL World 등록률 (국내 NOL ' + all.length + '개 중 ' + world + '개)</div></div>' +
-      '<div class="stat"><div class="n">' + opens + '</div><div class="l">이달 티켓 오픈 (선예매 포함)</div></div>' +
-      '<div class="stat"><div class="n">' + pool.filter(function (e) { return e.genre === 'i'; }).length + '</div><div class="l">내한 공연</div></div></div>';
+    var st = { r: r, mi: mi, scope: state.worldOnly ? 'NOL World 판매' : 'NOL 전체', worldOnly: state.worldOnly,
+      total: pool.length, all: all.length, world: world, rate: all.length ? Math.round(world / all.length * 100) : 0,
+      opens: OPENS.filter(function (o) { return (!state.worldOnly || o.world) && state.genres[o.genre] && o.date >= r.a && o.date <= r.b; }).length,
+      intl: pool.filter(function (e) { return e.genre === 'i'; }).length };
+
+    // what to compare with: the same month last year when the archive covers it, else the month before
+    st.cmp = null;
+    if (comparable(mi - 12)) st.cmp = { mi: mi - 12, label: '작년 ' + (r.m) + '월' };
+    else if (comparable(mi - 1)) st.cmp = { mi: mi - 1, label: '지난달(' + ((mi - 1) % 12 + 1) + '월)' };
+    st.yoyFrom = monthBounds(monthIndex(+ARCHIVE_SINCE.slice(0, 4), +ARCHIVE_SINCE.slice(5, 7)) + 13);
+    var base = st.cmp ? statPool(st.cmp.mi) : null;
+    if (base) st.cmp.total = delta(pool.length, base.length);
 
     // month trend
-    var from = Math.max(MIN_M, state.m - 6), to = Math.min(MAX_M, from + 11);
+    var from = Math.max(MIN_M, mi - 6), to = Math.min(MAX_M, from + 11);
     from = Math.max(MIN_M, to - 11);
-    var trend = [];
-    for (var k = from; k <= to; k++) trend.push({ m: k, n: statPool(k).length, all: statPool(k, true).length });
-    var top = Math.max.apply(null, trend.map(function (t) { return t.n; }).concat([1]));
-    html += '<section class="st-sec"><h3>월별 공연 수</h3><p class="cap">막대를 누르면 그 달 통계로 넘어가요. 앞으로의 달은 등록이 늘면서 숫자가 커져요.</p><div class="cols">' +
-      trend.map(function (t) {
-        var mm = t.m % 12 + 1;
-        return '<button type="button" class="c' + (t.m === state.m ? ' cur' : '') + '" data-stm="' + t.m + '" title="' + Math.floor(t.m / 12) + '년 ' + mm + '월 ' + t.n + '개">' +
-          '<span class="n">' + t.n + '</span><i style="height:' + Math.max(2, Math.round(t.n / top * 70)) + 'px"></i><span class="m">' + mm + '월</span></button>';
-      }).join('') + '</div></section>';
+    st.trend = [];
+    for (var k = from; k <= to; k++) st.trend.push({ m: k, n: statPool(k).length, partial: !comparable(k) && k < todayM });
 
-    // genres, with the NOL World share inside each bar
-    var byG = GENRES.map(function (g) {
+    // genres
+    var src = state.worldOnly ? all.filter(function (e) { return e.world; }) : all;
+    st.genres = GENRES.map(function (g) {
       var list = all.filter(function (e) { return e.genre === g.id; });
-      return { g: g, n: list.length, w: list.filter(function (e) { return e.world; }).length };
+      var w = list.filter(function (e) { return e.world; }).length, n = state.worldOnly ? w : list.length;
+      var g0 = { id: g.id, name: g.name, n: n, w: w, kr: list.length };
+      if (base) g0.d = delta(n, base.filter(function (e) { return e.genre === g.id; }).length);
+      return g0;
     }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
-    var gmax = Math.max.apply(null, byG.map(function (x) { return x.n; }).concat([1]));
-    if (state.worldOnly) {
-      byG = byG.filter(function (x) { return x.w; }).sort(function (a, b) { return b.w - a.w; });
-      gmax = Math.max.apply(null, byG.map(function (x) { return x.w; }).concat([1]));
-      var wt = byG.reduce(function (a, x) { return a + x.w; }, 0) || 1;
-      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 이달 NOL World 상품 ' + (wt > 1 || byG.length ? wt : 0) + '개 중 각 장르가 차지하는 비중이에요.</p>' +
-        byG.map(function (x) {
-          return hbar(x.g.name, [{ n: x.w }], gmax, '<b>' + x.w + '</b> · ' + Math.round(x.w / wt * 100) + '%', 'var(--g-' + x.g.id + ')',
-            x.g.name + ' NOL World ' + x.w + '개, 이달 NOL World 상품의 ' + Math.round(x.w / wt * 100) + '% (국내 NOL ' + x.n + '개 중 ' + Math.round(x.w / x.n * 100) + '% 등록)');
-        }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
-    } else {
-      var at = byG.reduce(function (a, x) { return a + x.n; }, 0) || 1;
-      html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 이달 전체 ' + (byG.length ? at : 0) + '개 중 각 장르가 차지하는 비중이에요. 막대의 진한 부분은 NOL World에서도 파는 상품이에요.</p>' +
-        '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>' +
-        byG.map(function (x) {
-          return hbar(x.g.name, [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
-            '<b>' + x.n + '</b> · ' + Math.round(x.n / at * 100) + '%', 'var(--g-' + x.g.id + ')',
-            x.g.name + ' ' + x.n + '개, 이달 전체의 ' + Math.round(x.n / at * 100) + '% (NOL World ' + x.w + '개)');
-        }).join('') + (byG.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
-    }
+    st.gTotal = src.length;
 
     // regions
     var reg = {};
@@ -1295,16 +1304,11 @@ footer p { margin: 0 0 6px; }
       var other = regs.slice(7).reduce(function (a, x) { return a + x.n; }, 0);
       regs = regs.slice(0, 7).concat([{ k: '그 외', n: other }]);
     }
-    var cap = ['서울', '경기', '인천'].reduce(function (a, k) { return a + (reg[k] || 0); }, 0);
-    html += '<section class="st-sec"><h3>지역 비율</h3><p class="cap">서울/수도권 ' + (pool.length ? Math.round(cap / pool.length * 100) : 0) + '% · 그 외 지역 ' +
-      (pool.length ? 100 - Math.round(cap / pool.length * 100) : 0) + '%</p>' +
-      regs.map(function (x) {
-        return hbar(x.k, [{ n: x.n }], regs[0].n, '<b>' + x.n + '</b> · ' + Math.round(x.n / pool.length * 100) + '%', null, x.k + ' ' + x.n + '개');
-      }).join('') + '</section>';
+    st.regions = regs;
+    st.capPct = pool.length ? Math.round(['서울', '경기', '인천'].reduce(function (a, k) { return a + (reg[k] || 0); }, 0) / pool.length * 100) : 0;
 
-    // major venues: days in the month with at least one show
-    // major venues: a strip of the month's days, coloured by the short shows on each day
-    // (concerts, matches, fan meetings of a week or less); long runs are listed by name instead
+    // major venues: each day of the month, coloured by the short shows on it (a week or less);
+    // long runs (musicals, exhibitions) are listed by name instead
     var days = new Date(r.y, r.m, 0).getDate(), use = {};
     pool.forEach(function (e) {
       var i = venueRank(e);
@@ -1322,19 +1326,66 @@ footer p { margin: 0 0 6px; }
         u.sessions += sessionsOn(e, d);
       }
     });
-    var vs = Object.keys(use).map(function (i) { var u = use[i]; u.i = +i; u.n = Object.keys(u.day).length; return u; })
+    st.days = days;
+    st.venues = Object.keys(use).map(function (i) { var u = use[i]; u.i = +i; u.label = MAJOR_LABELS[u.i] || ''; u.n = Object.keys(u.day).length; return u; })
       .sort(function (a, b) { return b.n - a.n || b.sessions - a.sessions || a.i - b.i; });
+    return st;
+  }
+
+  function statsHTML() {
+    var st = computeStats(state.m), r = st.r;
+    var dchip = function (d) { return d ? ' <span class="dl' + (d.d > 0 ? ' up' : d.d < 0 ? ' down' : '') + '">' + d.txt + '</span>' : ''; };
+    var html = '<div class="st-head"><h2>' + r.y + '년 ' + r.m + '월 통계 · ' + st.scope + '</h2>' +
+      '<button type="button" class="tool" id="statsImg">이미지로 저장</button></div><p class="meta">' +
+      (st.worldOnly ? 'NOL World에서 파는 상품만 셌어요. ‘NOL 전체’를 누르면 국내 NOL 상품까지 함께 보여요.' : '국내 NOL과 NOL World 상품을 모두 셌어요. ‘NOL World 판매’를 누르면 NOL World 상품만 보여요.') +
+      ' 전국 기준이고, 장르 선택이 반영돼요. ‹ › 로 달을 넘기면 통계도 바뀌어요.</p>';
+    var cmpLine = st.cmp ? st.cmp.label + ' 대비 ' + st.cmp.total.txt
+      : (comparable(state.m) ? '비교할 이전 달 자료가 없어요' : '보관 시작(' + fmt(ARCHIVE_SINCE) + ') 전 달이라 일부만 집계돼요');
+    html += '<div class="stats">' +
+      '<div class="stat"><div class="n">' + st.total + '</div><div class="l">이달 열리는 공연·경기·전시<br><span class="cmpl">' + esc(cmpLine) + '</span></div></div>' +
+      '<div class="stat"><div class="n">' + st.rate + '%</div><div class="l">NOL World 등록률 (국내 NOL ' + st.all + '개 중 ' + st.world + '개)</div></div>' +
+      '<div class="stat"><div class="n">' + st.opens + '</div><div class="l">이달 티켓 오픈 (선예매 포함)</div></div>' +
+      '<div class="stat"><div class="n">' + st.intl + '</div><div class="l">내한 공연</div></div></div>';
+    if (!st.cmp || st.cmp.label.indexOf('작년') < 0) {
+      html += '<p class="cap yoy">작년 같은 달과의 비교는 지난 일정 보관을 시작한 ' + fmt(ARCHIVE_SINCE).replace(/\(.\)/, '') + ' 이후 1년이 지나면 나와요 (' +
+        st.yoyFrom.y + '년 ' + st.yoyFrom.m + '월 통계부터). 그 전까지는 지난달과 비교해요.</p>';
+    }
+
+    var top = Math.max.apply(null, st.trend.map(function (t) { return t.n; }).concat([1]));
+    html += '<section class="st-sec"><h3>월별 공연 수</h3><p class="cap">막대를 누르면 그 달 통계로 넘어가요. 앞으로의 달은 등록이 늘면서 숫자가 커져요.' +
+      (st.trend.some(function (t) { return t.partial; }) ? ' 옅은 막대는 보관 시작 전이라 일부만 집계된 달이에요.' : '') + '</p><div class="cols">' +
+      st.trend.map(function (t) {
+        var mm = t.m % 12 + 1;
+        return '<button type="button" class="c' + (t.m === state.m ? ' cur' : '') + (t.partial ? ' part' : '') + '" data-stm="' + t.m + '" title="' + Math.floor(t.m / 12) + '년 ' + mm + '월 ' + t.n + '개' + (t.partial ? ' (일부만 집계)' : '') + '">' +
+          '<span class="n">' + t.n + '</span><i style="height:' + Math.max(2, Math.round(t.n / top * 70)) + 'px"></i><span class="m">' + mm + '월</span></button>';
+      }).join('') + '</div></section>';
+
+    var gmax = Math.max.apply(null, st.genres.map(function (x) { return x.n; }).concat([1])), gt = st.gTotal || 1;
+    html += '<section class="st-sec"><h3>장르별 공연 수</h3><p class="cap">오른쪽 %는 이달 ' + (st.worldOnly ? 'NOL World 상품' : '전체') + ' ' + st.gTotal + '개 중 각 장르가 차지하는 비중이에요.' +
+      (st.cmp ? ' ▲▼는 ' + st.cmp.label + ' 대비 증감이에요.' : '') + (st.worldOnly ? '' : ' 막대의 진한 부분은 NOL World에서도 파는 상품이에요.') + '</p>' +
+      (st.worldOnly ? '' : '<div class="legend2"><span>NOL World 판매</span><span class="lite">국내 NOL만</span></div>') +
+      st.genres.map(function (x) {
+        var parts = st.worldOnly ? [{ n: x.n }] : [{ n: x.w }, { n: x.n - x.w, lite: true }];
+        return hbar(x.name, parts, gmax, '<b>' + x.n + '</b> · ' + Math.round(x.n / gt * 100) + '%' + dchip(x.d), 'var(--g-' + x.id + ')',
+          x.name + ' ' + x.n + '개, 이달의 ' + Math.round(x.n / gt * 100) + '% · 국내 NOL ' + x.kr + '개 중 NOL World ' + x.w + '개' + (x.d ? ' · ' + st.cmp.label + ' 대비 ' + x.d.txt : ''));
+      }).join('') + (st.genres.length ? '' : '<p class="empty">이달 일정이 없어요.</p>') + '</section>';
+
+    html += '<section class="st-sec"><h3>지역 비율</h3><p class="cap">서울/수도권 ' + st.capPct + '% · 그 외 지역 ' + (st.total ? 100 - st.capPct : 0) + '%</p>' +
+      st.regions.map(function (x) {
+        return hbar(x.k, [{ n: x.n }], st.regions[0].n, '<b>' + x.n + '</b> · ' + Math.round(x.n / st.total * 100) + '%', null, x.k + ' ' + x.n + '개');
+      }).join('') + '</section>';
+
     var head = '';
-    for (var dd = 1; dd <= days; dd++) {
+    for (var dd = 1; dd <= st.days; dd++) {
       var dw = new Date(r.y, r.m - 1, dd).getDay();
       head += '<span class="' + (dw === 0 ? 'sun' : dw === 6 ? 'sat' : '') + '">' + (dd === 1 || dd % 5 === 0 ? dd : '') + '</span>';
     }
     html += '<section class="st-sec"><h3>주요 공연장 일정</h3><p class="cap">칸 하나가 하루예요. 색칠된 날은 콘서트·경기·팬미팅 같은 단기 공연이 있는 날, ' +
       '빗금은 뮤지컬·전시 같은 장기 공연만 있는 날이에요. 오른쪽은 단기 공연 상품 수와 회차 수예요. 칸에 마우스를 올리면 공연 이름이 보여요.</p>' +
-      (vs.length ? '<div class="vstrip vhead"><span></span><span class="cells" style="--n:' + days + '">' + head + '</span><span></span></div>' : '') +
-      vs.map(function (u) {
+      (st.venues.length ? '<div class="vstrip vhead"><span></span><span class="cells" style="--n:' + st.days + '">' + head + '</span><span></span></div>' : '') +
+      st.venues.map(function (u) {
         var cells = '';
-        for (var k = 1; k <= days; k++) {
+        for (var k = 1; k <= st.days; k++) {
           var date = ymd(r.y, r.m, k), list = u.day[date];
           if (list) {
             var tip = fmt(date) + ' ' + list.map(function (e) { var t = startMinute(e, date); return (t === null ? '' : hmOf(t) + ' ') + nameOf(e); }).join(', ');
@@ -1344,12 +1395,157 @@ footer p { margin: 0 0 6px; }
           } else cells += '<i title="' + esc(fmt(date)) + '"></i>';
         }
         var runs = u.runs.map(function (e) { return esc(nameOf(e)) + ' ~' + fmt(e.end); });
-        return '<div class="vstrip"><span class="lb" title="' + esc(MAJOR_LABELS[u.i] || '') + '">' + esc(MAJOR_LABELS[u.i] || '') + '</span>' +
-          '<span class="cells" style="--n:' + days + '">' + cells + '</span>' +
+        return '<div class="vstrip"><span class="lb" title="' + esc(u.label) + '">' + esc(u.label) + '</span>' +
+          '<span class="cells" style="--n:' + st.days + '">' + cells + '</span>' +
           '<span class="v">' + (u.shows ? '<b>' + u.shows + '</b>개 · ' + u.sessions + '회' : '–') + '</span>' +
           (runs.length ? '<span class="runs">장기: ' + runs.slice(0, 2).join(', ') + (runs.length > 2 ? ' 외 ' + (runs.length - 2) + '개' : '') + '</span>' : '') + '</div>';
-      }).join('') + (vs.length ? '<p class="cap" style="margin-top:8px">회차는 NOL 상품 정보에 적힌 공연 시간으로 센 값이라, 시간이 적혀 있지 않으면 하루 1회로 셌어요.</p>' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
+      }).join('') + (st.venues.length ? '<p class="cap" style="margin-top:8px">회차는 NOL 상품 정보에 적힌 공연 시간으로 센 값이라, 시간이 적혀 있지 않으면 하루 1회로 셌어요.</p>' : '<p class="empty">이달 주요 공연장 일정이 없어요.</p>') + '</section>';
     return html;
+  }
+
+  // ---- statistics as one image (PNG), laid out for reports and messengers ----
+  function exportStatsImage() {
+    var st = computeStats(state.m), r = st.r;
+    var W = 1000, P = 40, scale = 2, font = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    var INK = '#10132A', INK2 = '#5B6285', LINE = '#E3E5F0', SURF = '#FFFFFF', SURF2 = '#EEF0F7', ACC = '#3549FF';
+    var c = document.createElement('canvas'), ctx = c.getContext('2d');
+    var F = function (size, weight) { return (weight || 400) + ' ' + size + 'px ' + font; };
+    var rowH = 26, stripRow = 30;
+    var venueH = st.venues.reduce(function (a, u) { return a + stripRow + (u.runs.length ? 16 : 0); }, 0);
+    var H = 150 + 120 + 40 + 210 + 60 + st.genres.length * rowH + 60 + st.regions.length * rowH + 80 + venueH + st.venues.length * 30 + 120;
+    c.width = W * scale; c.height = H * scale;
+    ctx.scale(scale, scale); ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#F6F7FB'; ctx.fillRect(0, 0, W, H);
+    var y = P;
+    var logo = document.querySelector('.logo-light');
+    var lx = P;
+    if (logo && logo.complete && logo.naturalWidth) { ctx.drawImage(logo, P, y, 69, 26); lx = P + 79; }
+    ctx.fillStyle = INK; ctx.font = F(22, 700); ctx.fillText('티켓 캘린더 통계', lx, y + 14);
+    y += 52;
+    ctx.font = F(32, 700); ctx.fillText(r.y + '년 ' + r.m + '월 · ' + st.scope, P, y + 14);
+    ctx.font = F(14); ctx.fillStyle = INK2; ctx.textAlign = 'right';
+    var offG = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.name; });
+    ctx.fillText('전국 기준' + (offG.length ? ' · ' + offG.join('·') + ' 제외' : ''), W - P, y + 14);
+    ctx.textAlign = 'left';
+    y += 46;
+
+    // tiles
+    var tiles = [
+      [String(st.total), '이달 열리는 공연·경기·전시', st.cmp ? st.cmp.label + ' 대비 ' + st.cmp.total.txt : ''],
+      [st.rate + '%', 'NOL World 등록률', '국내 NOL ' + st.all + '개 중 ' + st.world + '개'],
+      [String(st.opens), '이달 티켓 오픈', '선예매 포함'],
+      [String(st.intl), '내한 공연', '']];
+    var tw = (W - P * 2 - 30) / 4;
+    tiles.forEach(function (t, i) {
+      var x = P + i * (tw + 10);
+      ctx.fillStyle = SURF; roundRect(ctx, x, y, tw, 100, 12); ctx.fill();
+      ctx.fillStyle = INK; ctx.font = F(30, 700); ctx.fillText(t[0], x + 16, y + 32);
+      ctx.font = F(13); ctx.fillStyle = INK; ctx.fillText(t[1], x + 16, y + 64);
+      ctx.fillStyle = INK2; ctx.font = F(12); ctx.fillText(t[2], x + 16, y + 84);
+    });
+    y += 120;
+
+    function section(title, note) {
+      ctx.fillStyle = INK; ctx.font = F(17, 700); ctx.fillText(title, P, y + 10);
+      if (note) { ctx.fillStyle = INK2; ctx.font = F(12); ctx.textAlign = 'right'; ctx.fillText(note, W - P, y + 10); ctx.textAlign = 'left'; }
+      y += 30;
+    }
+    // trend
+    section('월별 공연 수', st.trend.some(function (t) { return t.partial; }) ? '옅은 막대: 보관 시작 전이라 일부만 집계' : '');
+    var top = Math.max.apply(null, st.trend.map(function (t) { return t.n; }).concat([1]));
+    var cw = (W - P * 2) / st.trend.length;
+    st.trend.forEach(function (t, i) {
+      var h = Math.max(2, Math.round(t.n / top * 110)), x = P + i * cw + cw * 0.2, bw = cw * 0.6, base = y + 140;
+      ctx.globalAlpha = t.m === state.m ? 1 : t.partial ? 0.15 : 0.35;
+      ctx.fillStyle = ACC; roundRect(ctx, x, base - h, bw, h, 4); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = t.m === state.m ? INK : INK2; ctx.font = F(12, t.m === state.m ? 700 : 400);
+      ctx.fillText(String(t.n), x + bw / 2, base - h - 10);
+      ctx.fillText((t.m % 12 + 1) + '월', x + bw / 2, base + 14);
+      ctx.textAlign = 'left';
+    });
+    y += 186;
+
+    function bar(label, parts, max, value, color) {
+      var bx = P + 130, bw = W - P * 2 - 130 - 170;
+      ctx.fillStyle = INK; ctx.font = F(14); ctx.fillText(label, P, y + 9);
+      var x = bx;
+      parts.forEach(function (p) {
+        if (!p.n) return;
+        var w = Math.max(2, p.n / max * bw);
+        ctx.globalAlpha = p.lite ? 0.32 : p.mid ? 0.62 : 1;
+        ctx.fillStyle = color; roundRect(ctx, x, y + 2, w, 14, 3); ctx.fill();
+        ctx.globalAlpha = 1; x += w + 2;
+      });
+      ctx.textAlign = 'right'; ctx.font = F(13); ctx.fillStyle = INK; ctx.fillText(value, W - P, y + 9); ctx.textAlign = 'left';
+      y += rowH;
+    }
+    var gt = st.gTotal || 1, gmax = Math.max.apply(null, st.genres.map(function (x) { return x.n; }).concat([1]));
+    section('장르별 공연 수', '%: 이달 ' + (st.worldOnly ? 'NOL World 상품' : '전체') + ' ' + st.gTotal + '개 중 비중' + (st.cmp ? ' · ▲▼: ' + st.cmp.label + ' 대비' : '') +
+      (st.worldOnly ? '' : ' · 진한 부분: NOL World 판매'));
+    st.genres.forEach(function (x) {
+      bar(x.name, st.worldOnly ? [{ n: x.n }] : [{ n: x.w }, { n: x.n - x.w, lite: true }], gmax,
+        x.n + '개 · ' + Math.round(x.n / gt * 100) + '%' + (x.d ? '  ' + x.d.txt : ''), PNG_COLORS[x.id] || ACC);
+    });
+    y += 24;
+    section('지역 비율', '서울/수도권 ' + st.capPct + '% · 그 외 지역 ' + (st.total ? 100 - st.capPct : 0) + '%');
+    st.regions.forEach(function (x) { bar(x.k, [{ n: x.n }], st.regions[0].n, x.n + '개 · ' + Math.round(x.n / (st.total || 1) * 100) + '%', ACC); });
+    y += 24;
+    section('주요 공연장 일정', '칸 = 하루 · 색: 단기 공연(7일 이하) · 빗금: 장기 공연·전시만 · 오른쪽: 단기 공연 수·회차');
+    var sx = P + 150, sw = W - P * 2 - 150 - 110, cell = sw / st.days;
+    ctx.font = F(10); ctx.textAlign = 'center';
+    for (var d = 1; d <= st.days; d++) {
+      if (d !== 1 && d % 5) continue;
+      var dw = new Date(r.y, r.m - 1, d).getDay();
+      ctx.fillStyle = dw === 0 ? '#E11D48' : dw === 6 ? '#2563EB' : INK2;
+      ctx.fillText(String(d), sx + (d - 0.5) * cell, y);
+    }
+    ctx.textAlign = 'left'; y += 12;
+    st.venues.forEach(function (u) {
+      ctx.fillStyle = INK; ctx.font = F(14); ctx.fillText(u.label, P, y + 9);
+      for (var k = 1; k <= st.days; k++) {
+        var date = ymd(r.y, r.m, k), x = sx + (k - 1) * cell;
+        if (u.day[date]) { ctx.fillStyle = PNG_COLORS[u.day[date][0].genre] || ACC; ctx.fillRect(x, y + 1, cell - 1.5, 16); }
+        else {
+          ctx.fillStyle = SURF2; ctx.fillRect(x, y + 1, cell - 1.5, 16);
+          if (u.runDay[date]) {
+            ctx.save(); ctx.beginPath(); ctx.rect(x, y + 1, cell - 1.5, 16); ctx.clip();
+            ctx.strokeStyle = '#9AA0BC'; ctx.lineWidth = 1;
+            for (var z = -16; z < cell; z += 4) { ctx.beginPath(); ctx.moveTo(x + z, y + 17); ctx.lineTo(x + z + 16, y + 1); ctx.stroke(); }
+            ctx.restore();
+          }
+        }
+      }
+      ctx.textAlign = 'right'; ctx.font = F(13); ctx.fillStyle = INK;
+      ctx.fillText(u.shows ? u.shows + '개 · ' + u.sessions + '회' : '–', W - P, y + 9); ctx.textAlign = 'left';
+      y += 24;
+      if (u.runs.length) {
+        ctx.fillStyle = INK2; ctx.font = F(12);
+        var t = '장기: ' + u.runs.slice(0, 2).map(function (e) { return nameOf(e) + ' ~' + fmt(e.end); }).join(', ') + (u.runs.length > 2 ? ' 외 ' + (u.runs.length - 2) + '개' : '');
+        if (ctx.measureText(t).width > W - P - sx) { while (ctx.measureText(t + '…').width > W - P - sx && t.length > 4) t = t.slice(0, -1); t += '…'; }
+        ctx.fillText(t, sx, y + 4); y += 18;
+      }
+      y += 8;
+    });
+    // footer right under the content, then trim the canvas to it
+    H = y + 70;
+    ctx.fillStyle = '#8A90AE'; ctx.font = F(12);
+    var u0 = new Date(UPDATED);
+    ctx.fillText((isNaN(u0) ? '' : u0.getFullYear() + '.' + (u0.getMonth() + 1) + '.' + u0.getDate() + ' ' + pad(u0.getHours()) + ':' + pad(u0.getMinutes()) + ' 업데이트 기준 · ') +
+      'NOL·NOL World 상품 목록 집계 · 지난 일정은 ' + fmt(ARCHIVE_SINCE).replace(/\(.\)/, '') + '부터 보관', P, H - 36);
+    ctx.textAlign = 'right'; ctx.fillText(location.host + location.pathname.replace(/index\.html$/, ''), W - P, H - 36); ctx.textAlign = 'left';
+
+    var name = 'NOL_통계_' + r.y + '-' + pad(r.m) + '_' + (st.worldOnly ? 'NOLWorld' : 'NOL전체') + '.png';
+    var out = document.createElement('canvas');
+    out.width = W * scale; out.height = H * scale;
+    out.getContext('2d').drawImage(c, 0, 0);
+    out.toBlob(function (blob) {
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob); link.download = name;
+      document.body.appendChild(link); link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); link.remove(); }, 1000);
+    }, 'image/png');
   }
 
   function renderPanel() {
@@ -1505,6 +1701,7 @@ footer p { margin: 0 0 6px; }
     render(false);
   });
   panelEl.addEventListener('click', function (e) {
+    if (e.target.closest('#statsImg')) { exportStatsImage(); return; }
     var b = e.target.closest('[data-stm]');
     if (!b) return;
     state.m = +b.dataset.stm;
