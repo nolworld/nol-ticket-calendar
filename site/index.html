@@ -175,6 +175,9 @@ details.grp .list { margin-top: 8px; }
 .vsel select.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 600; }
 .item .venue button { all: unset; cursor: pointer; border-bottom: 1px dashed var(--line); }
 .item .venue button:hover { color: var(--accent); border-color: var(--accent); }
+.qhint .vchip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); border-color: var(--accent); color: #fff; margin-right: 6px; max-width: 100%; }
+.qhint .vchip span { color: rgba(255,255,255,.85); margin: 0; font-size: 12px; }
+.qhint .vchip:hover { filter: brightness(1.08); }
 .qhint .clear { border-style: dashed; color: var(--ink-2); font-weight: 400; }
 /* search suggestions */
 .search { position: relative; }
@@ -1915,19 +1918,18 @@ footer p { margin: 0 0 6px; }
     if (!state.q && !state.venue) { el.hidden = true; el.innerHTML = ''; return; }
     var list = searchMonths();
     el.hidden = false;
-    var clear = state.venue ? '<button type="button" class="clear" data-clearvenue="1">공연장 선택 해제 ✕</button>' : '';
-    if (!list.length) { el.innerHTML = '<b>' + (state.q ? '검색 결과가 없어요.' : '이 공연장에는 보여줄 일정이 없어요.') + '</b> 꺼 둔 장르나 지역 필터가 있는지 확인해 보세요.' + clear; return; }
+    // the chosen venue as a chip; ✕ clears it
+    var chip = state.venue ? '<button type="button" class="vchip" data-clearvenue="1" title="공연장 선택 해제" aria-label="' + esc(venueTitle(state.venue)) + ' 선택 해제">' +
+      esc(venueTitle(state.venue)) + '<span aria-hidden="true">✕</span></button>' : '';
+    if (!list.length) { el.innerHTML = chip + '<b>' + (state.q ? '검색 결과가 없어요.' : '이 공연장에는 보여줄 일정이 없어요.') + '</b> 꺼 둔 장르나 지역 필터가 있는지 확인해 보세요.'; return; }
     var shown = list.length > 12 ? list.filter(function (x) { return x.m >= todayM; }).slice(0, 12) : list;
     if (!shown.length) shown = list.slice(-12);
     var title = state.q ? '검색 결과가 있는 달' : '일정이 있는 달';
-    if (state.venue) {
-      title = esc(venueTitle(state.venue)) + (state.q ? ' · 검색 결과가 있는 달' : ' 일정이 있는 달');
-    }
-    el.innerHTML = '<b>' + title + '</b>' + shown.map(function (x) {
+    el.innerHTML = chip + '<b>' + title + '</b>' + shown.map(function (x) {
       var yy = Math.floor(x.m / 12), mm = x.m % 12 + 1;
       var label = (yy !== Math.floor(todayM / 12) ? String(yy).slice(2) + '년 ' : '') + mm + '월';
       return '<button type="button" data-qm="' + x.m + '"' + (x.m === state.m ? ' aria-current="true"' : '') + '>' + label + '<span>' + x.n + '</span></button>';
-    }).join('') + clear;
+    }).join('');
   }
   $('qhint').addEventListener('click', function (e) {
     if (e.target.closest('[data-clearvenue]')) { setVenue(''); return; }
