@@ -271,7 +271,24 @@ details.grp .list { margin-top: 8px; }
 .tour li.past { opacity: .6; }
 .tour .jump { font-size: 12px; }
 /* weekly summary */
-.wknav { display: flex; align-items: center; gap: 6px; margin: 2px 0 12px; flex-wrap: wrap; }
+.wknav { display: flex; align-items: center; gap: 6px; margin: 2px 0 10px; flex-wrap: wrap; }
+.wknav .range { flex-basis: 100%; margin-bottom: 2px; }
+.wknav button { white-space: nowrap; }
+.cap.wtip { margin: 0 0 10px; font-size: 12px; color: var(--ink-2); }
+.wstats .stat { all: unset; box-sizing: border-box; cursor: pointer; display: block; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1.5px solid transparent; }
+.wstats .stat:hover { border-color: var(--line); }
+.wstats .stat[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.wstats .stat small { color: var(--ink-2); font-size: 11.5px; }
+.wchips button { font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 999px; cursor: pointer; border: 1.5px solid transparent;
+  background: color-mix(in srgb, var(--c, var(--ink-2)) 12%, transparent); color: var(--ink); }
+.wchips button b { color: var(--c, var(--ink)); margin-right: 4px; }
+.wchips button:hover:not(:disabled) { border-color: var(--line); }
+.wchips button[aria-pressed="true"] { border-color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 22%, transparent); }
+.wchips button:disabled { opacity: .45; cursor: default; }
+h3.sec small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+.wfocus { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wfhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wfhead button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
 .wknav button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; font-weight: 600; }
 .wknav button:hover { background: var(--surface-2); }
 .wknav .range { font-weight: 600; margin-right: 4px; }
@@ -553,7 +570,7 @@ footer p { margin: 0 0 6px; }
   var todayM = monthIndex(now.getFullYear(), now.getMonth() + 1);
 
   var EVENTS = [], OPENS = [], UPDATED = '', MIN_M = todayM, MAX_M = todayM;
-  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '', week: null, venue: '', stats: false }; // opens on 서울/수도권
+  var state = { m: todayM, selected: TODAY, genres: {}, showOpens: true, worldOnly: true, area: 'cap', q: '', week: null, venue: '', stats: false, wfocus: null }; // opens on 서울/수도권
   GENRES.forEach(function (g) { state.genres[g.id] = true; });
 
   function setData(data) {
@@ -630,12 +647,28 @@ footer p { margin: 0 0 6px; }
     var any = EVENTS.filter(function (e) { return venueKey(e) === key; })[0];
     return any ? venueLabel(any) : key;
   }
+  // While the weekly summary has a tile or chip picked, the calendar shows only those items
+  var ignoreFocus = false;
+  function inFocus(x, isOpen) {
+    var f = state.wfocus;
+    if (!f || !state.week || ignoreFocus) return true;
+    var a = state.week, b = addDays(a, 6);
+    if (f === 'opens') return !!isOpen && x.date >= a && x.date <= b;
+    if (isOpen) return false;
+    if (x.start > b || x.end < a) return false;
+    if (f === 'shows') return !x.run;
+    if (f === 'runs') return !!x.run;
+    if (f === 'major') return !x.run && venueRank(x) < MAJOR_VENUES.length;
+    if (f.indexOf('dow:') === 0) { var d = addDays(a, +f.slice(4)); return !x.run && x.start <= d && x.end >= d; }
+    if (f.indexOf('genre:') === 0) return x.genre === f.slice(6);
+    return true;
+  }
   function visible(e) {
-    if (!inMode(e) || !state.genres[e.genre] || !atVenue(e)) return false;
+    if (!inMode(e) || !state.genres[e.genre] || !atVenue(e) || !inFocus(e)) return false;
     return state.q ? matches(e) : true;
   }
   function openVisible(o) {
-    if (!state.showOpens || !inMode(o) || !state.genres[o.genre] || !atVenue(o)) return false;
+    if (!state.showOpens || !inMode(o) || !state.genres[o.genre] || !atVenue(o) || !inFocus(o, true)) return false;
     return state.q ? matches(o) : true;
   }
   function eventsOn(date) {
@@ -1002,7 +1035,22 @@ footer p { margin: 0 0 6px; }
   function mondayOf(date) { var d = parse(date); return addDays(date, -((d.getDay() + 6) % 7)); }
   function weekRange() { return { a: state.week, b: addDays(state.week, 6) }; }
   function hmOf(m) { return m === null ? '' : pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+  var DOW_KO = ['월', '화', '수', '목', '금', '토', '일'];
+  function focusLabel(f) {
+    if (f === 'shows') return '이 주 공연·경기';
+    if (f === 'opens') return '이 주 티켓 오픈';
+    if (f === 'major') return '주요 공연장 공연';
+    if (f === 'runs') return '진행 중인 장기 공연·전시';
+    if (f.indexOf('dow:') === 0) { var d = addDays(state.week, +f.slice(4)); return fmt(d) + ' 공연·경기'; }
+    if (f.indexOf('genre:') === 0) return genreName(f.slice(6));
+    return '';
+  }
+  function inFocusNow(x, isOpen) { ignoreFocus = false; var ok = inFocus(x, isOpen); ignoreFocus = true; return ok; }
   function weekHTML() {
+    ignoreFocus = true;
+    try { return weekBody(); } finally { ignoreFocus = false; }
+  }
+  function weekBody() {
     var r = weekRange();
     var shows = EVENTS.filter(function (e) { return visible(e) && !e.run && e.start <= r.b && e.end >= r.a; });
     var runs = EVENTS.filter(function (e) { return visible(e) && e.run && e.start <= r.b && e.end >= r.a; });
@@ -1016,27 +1064,44 @@ footer p { margin: 0 0 6px; }
       var x = startMinute(a, da), y = startMinute(b, db);
       return (x === null ? 9999 : x) - (y === null ? 9999 : y);
     });
+    var f = state.wfocus;
+    var tile = function (key, n, label) {
+      return '<button type="button" class="stat" data-wf="' + key + '" aria-pressed="' + (f === key) + '"><div class="n">' + n + '</div><div class="l">' + label + '</div></button>';
+    };
+    var chip = function (key, label, n, style) {
+      return '<button type="button" data-wf="' + key + '" aria-pressed="' + (f === key) + '"' + (style || '') + (n ? '' : ' disabled') + '><b>' + label + '</b>' + n + '</button>';
+    };
     var html = '<h2>주간 요약</h2>' +
       '<div class="wknav"><span class="range">' + fmtRange(r.a, r.b) + '</span>' +
       '<button type="button" data-wk="-1" aria-label="이전 주">‹ 이전 주</button>' +
       '<button type="button" data-wk="1" aria-label="다음 주">다음 주 ›</button>' +
       '<button type="button" data-wk="0">닫기</button></div>';
-    html += '<div class="stats">' +
-      '<div class="stat"><div class="n">' + shows.length + '</div><div class="l">공연·경기</div></div>' +
-      '<div class="stat"><div class="n">' + ops.length + '</div><div class="l">티켓 오픈' + (presales ? ' (선예매 ' + presales + ')' : '') + '</div></div>' +
-      '<div class="stat"><div class="n">' + major.length + '</div><div class="l">주요 공연장 공연</div></div>' +
-      '<div class="stat"><div class="n">' + runs.length + '</div><div class="l">기간 중 진행(뮤지컬·전시 등)</div></div></div>';
+    html += '<p class="cap wtip">숫자나 칩을 누르면 그 일정만 달력에 보여요. 한 번 더 누르면 원래대로 돌아가요.</p>';
+    html += '<div class="stats wstats">' +
+      tile('shows', shows.length, '공연·경기<br><small>콘서트·경기 등 단기</small>') +
+      tile('opens', ops.length, '티켓 오픈' + (presales ? '<br><small>선예매 ' + presales + ' 포함</small>' : '')) +
+      tile('major', major.length, '주요 공연장 공연') +
+      tile('runs', runs.length, '진행 중인 장기 공연<br><small>뮤지컬·전시 등</small>') + '</div>';
     // per weekday and per genre
     var perDay = [0, 0, 0, 0, 0, 0, 0];
     shows.forEach(function (e) { for (var i = 0; i < 7; i++) { var d = addDays(r.a, i); if (d >= e.start && d <= e.end) perDay[i]++; } });
-    html += '<h3 class="sec">요일별 공연</h3><div class="wchips">' + ['월', '화', '수', '목', '금', '토', '일'].map(function (w, i) {
-      return '<span><b>' + w + '</b>' + perDay[i] + '</span>';
+    html += '<h3 class="sec">요일별 공연·경기 <small>(단기)</small></h3><div class="wchips">' + DOW_KO.map(function (w, i) {
+      return chip('dow:' + i, w, perDay[i]);
     }).join('') + '</div>';
     var perGenre = {};
     shows.concat(runs).forEach(function (e) { perGenre[e.genre] = (perGenre[e.genre] || 0) + 1; });
-    html += '<h3 class="sec">장르별</h3><div class="wchips">' + GENRES.filter(function (g) { return perGenre[g.id]; }).map(function (g) {
-      return '<span style="--c:var(--g-' + g.id + ')"><b>' + esc(g.name) + '</b>' + perGenre[g.id] + '</span>';
+    html += '<h3 class="sec">장르별 <small>(장기 공연 포함)</small></h3><div class="wchips">' + GENRES.filter(function (g) { return perGenre[g.id]; }).map(function (g) {
+      return chip('genre:' + g.id, esc(g.name), perGenre[g.id], ' style="--c:var(--g-' + g.id + ')"');
     }).join('') + '</div>';
+    // the picked part, listed in full right under the summary
+    if (f) {
+      var fe = EVENTS.filter(function (e) { return visible(e) && inFocusNow(e); }).sort(byStartGenreTime);
+      var fo = OPENS.filter(function (o) { return openVisible(o) && inFocusNow(o, true); }).sort(byOpen);
+      html += '<section class="wfocus"><div class="wfhead"><h3 class="sec">' + esc(focusLabel(f)) + ' ' + (fe.length + fo.length) + '</h3>' +
+        '<button type="button" data-wf="' + f + '">선택 해제 ✕</button></div>' +
+        fo.map(function (o) { return openHTML(o, true); }).join('') +
+        fe.map(function (e) { return itemHTML(e, true); }).join('') + '</section>';
+    }
     if (ops.length) {
       html += '<h3 class="sec">티켓 오픈 ' + ops.length + '</h3><div>' + ops.map(function (o) {
         return '<div class="wrow"><span class="when">' + fmt(o.date) + ' ' + o.time + '</span><span class="what">' +
@@ -1657,10 +1722,16 @@ footer p { margin: 0 0 6px; }
       more.setAttribute('aria-expanded', String(open));
       return;
     }
+    var wf = e.target.closest('[data-wf]');
+    if (wf) {
+      state.wfocus = state.wfocus === wf.dataset.wf ? null : wf.dataset.wf;
+      renderGrid(false); renderHint(); renderPanel();
+      return;
+    }
     var wk = e.target.closest('[data-wk]');
     if (wk) {
       var dir = +wk.dataset.wk;
-      if (!dir) { state.week = null; state.selected = null; }
+      if (!dir) { state.week = null; state.selected = null; state.wfocus = null; }
       else {
         state.week = addDays(state.week, 7 * dir);
         state.m = Math.min(Math.max(monthIndex(+state.week.slice(0, 4), +state.week.slice(5, 7)), MIN_M), MAX_M);
@@ -1691,7 +1762,7 @@ footer p { margin: 0 0 6px; }
     state.week = null; syncWeekBtn();
     render(true);
   }
-  function syncWeekBtn() { $('weekBtn').setAttribute('aria-pressed', String(!!state.week)); }
+  function syncWeekBtn() { if (!state.week) state.wfocus = null; $('weekBtn').setAttribute('aria-pressed', String(!!state.week)); }
   $('weekBtn').addEventListener('click', function () {
     if (state.stats) { state.stats = false; syncStatsBtn(); }
     if (state.week) { state.week = null; }
