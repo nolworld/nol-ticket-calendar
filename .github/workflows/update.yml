@@ -2,11 +2,11 @@ name: Update calendar
 
 on:
   # GitHub often starts scheduled runs hours late (or skips them), so the job is
-  # scheduled every half hour from 05:13 to 15:43 KST. The first run that starts
-  # after 05:00 KST updates the calendar; later runs that day see it is done and stop.
-  # Times below are UTC (KST - 9h).
+  # scheduled every half hour from 00:13 to 15:43 KST, starting in the quieter
+  # night hours. The first run after midnight KST updates the calendar; later runs
+  # that day see it is done and stop. Times below are UTC (KST - 9h).
   schedule:
-    - cron: "13,43 20-23 * * *"   # 05:13 - 08:43 KST
+    - cron: "13,43 15-23 * * *"   # 00:13 - 08:43 KST
     - cron: "13,43 0-6 * * *"     # 09:13 - 15:43 KST
   workflow_dispatch:       # "Run workflow" button for a manual update
   push:
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Scheduled runs only: stop if the calendar was already updated this morning (after 05:00 KST)
+      # Scheduled runs only: stop if the calendar was already updated today (after midnight KST)
       - name: Check whether today's update is done
         id: gate
         run: |
@@ -43,7 +43,7 @@ jobs:
             try { last = Date.parse(JSON.parse(fs.readFileSync("site/events.json", "utf8")).updatedAt) || 0; } catch (e) {}
             const kst = t => new Date(t + 9 * 3600e3);
             const now = kst(Date.now());
-            const morning = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 5) - 9 * 3600e3;
+            const morning = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0) - 9 * 3600e3;
             const done = last >= morning;
             console.log("Last update (KST):", kst(last).toISOString().slice(0, 16), done ? "- already done today" : "- updating now");
             fs.appendFileSync(process.env.GITHUB_OUTPUT, "run=" + (done ? "no" : "yes") + "\n");
