@@ -683,14 +683,14 @@ footer p { margin: 0 0 6px; }
   }
   function opensOn(date) { return OPENS.filter(function (o) { return openVisible(o) && o.date === date; }); }
 
-  // Daily update runs around 05:20 KST; warn when this morning's update hasn't landed
+  // The daily update runs from just after midnight KST; warn when today's hasn't landed by 9 a.m.
   function staleNote() {
     var u = new Date(UPDATED);
     if (isNaN(u)) return '';
     var now = new Date(), hours = (now - u) / 36e5;
-    var morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 5, 0);
+    var morning = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0);
     var late = hours > 26 || (now.getHours() >= 9 && u < morning);
-    return late ? '마지막 업데이트가 ' + (hours >= 48 ? Math.floor(hours / 24) + '일' : Math.floor(hours) + '시간') + ' 전이에요. 오늘 아침 업데이트가 늦어지고 있어요.' : '';
+    return late ? '마지막 업데이트가 ' + (hours >= 48 ? Math.floor(hours / 24) + '일' : Math.floor(hours) + '시간') + ' 전이에요. 오늘 업데이트가 늦어지고 있어요.' : '';
   }
   function renderSub() {
     var warn = staleNote(), w = $('stale');
