@@ -122,8 +122,14 @@ button, input { font: inherit; color: inherit; }
 .chip .sw { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
 .chip[aria-pressed="false"] { color: var(--ink-2); background: transparent; }
 .chip[aria-pressed="false"] .sw { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
-.chip.open-toggle .sw { background: transparent; border: 1.5px dashed var(--open); border-radius: 3px; }
-.chip.open-toggle[aria-pressed="false"] .sw { opacity: .5; }
+/* with every genre on, the chips read as plain labels; once picking, unpicked ones fade */
+.filters:not(.picking) .chip[data-g] { color: var(--ink); background: var(--surface); }
+.filters:not(.picking) .chip[data-g] .sw { background: var(--c); box-shadow: none; }
+.filters.picking .chip[data-g][aria-pressed="false"] { opacity: .7; }
+.chip.all[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.chip.all[aria-pressed="false"] { color: var(--ink-2); background: transparent; }
+.chip .n .on { color: var(--open); }
+.filters.picking .chip[data-g][aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
 .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
 details.grp { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 10px; }
 details.grp summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 4px 0; }
@@ -757,18 +763,22 @@ footer p { margin: 0 0 6px; }
   }
 
   // ---------- filters ----------
+  // Genre chips pick both the shows and the ticket opens of that genre
+  function allGenresOn() { return GENRES.every(function (g) { return state.genres[g.id]; }); }
   function renderFilters() {
-    var html = GENRES.map(function (g) {
+    var all = allGenresOn();
+    var html = '<button type="button" class="chip all" data-all="1" aria-pressed="' + all + '">전체</button>';
+    html += GENRES.map(function (g) {
       var sep = g.id === 'mu' ? '<span class="sep" aria-hidden="true"></span>' : '';
       var n = EVENTS.filter(function (e) { return e.genre === g.id && inMode(e); }).length;
       if (!n) return sep;
-      return sep + '<button type="button" class="chip" data-g="' + g.id + '" aria-pressed="' + state.genres[g.id] + '" style="--c:var(--g-' + g.id + ')">' +
-        '<span class="sw"></span>' + esc(g.name) + ' <span class="n">' + n + '</span></button>';
+      var o = OPENS.filter(function (x) { return x.genre === g.id && inMode(x) && x.date >= TODAY; }).length;
+      return sep + '<button type="button" class="chip" data-g="' + g.id + '" aria-pressed="' + (!all && state.genres[g.id]) + '" style="--c:var(--g-' + g.id + ')"' +
+        ' title="' + esc(g.name) + ' 공연 ' + n + '개' + (o ? ', 앞으로 티켓 오픈 ' + o + '건' : '') + '">' +
+        '<span class="sw"></span>' + esc(g.name) + ' <span class="n">' + n + (o ? '<span class="on"> · 오픈 ' + o + '</span>' : '') + '</span></button>';
     }).join('');
-    var upcoming = OPENS.filter(function (o) { return inMode(o) && o.date >= TODAY; }).length;
-    html += '<button type="button" class="chip open-toggle" data-open="1" aria-pressed="' + state.showOpens + '">' +
-      '<span class="sw"></span>티켓 오픈 <span class="n">' + upcoming + '</span></button>';
     $('filters').innerHTML = html;
+    $('filters').classList.toggle('picking', !all);
     var mb = $('mode').querySelectorAll('button');
     for (var i = 0; i < mb.length; i++) mb[i].setAttribute('aria-pressed', String((mb[i].dataset.w === '1') === state.worldOnly));
     var ab = $('area').querySelectorAll('button');
@@ -793,8 +803,13 @@ footer p { margin: 0 0 6px; }
   $('filters').addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.open) state.showOpens = !state.showOpens;
-    else state.genres[b.dataset.g] = !state.genres[b.dataset.g];
+    var set = function (v) { GENRES.forEach(function (g) { state.genres[g.id] = v; }); };
+    if (b.dataset.all) set(true);
+    else if (allGenresOn()) { set(false); state.genres[b.dataset.g] = true; }   // first pick: only this genre
+    else {
+      state.genres[b.dataset.g] = !state.genres[b.dataset.g];
+      if (!GENRES.some(function (g) { return state.genres[g.id]; })) set(true);   // nothing left: back to all
+    }
     renderFilters();
     render(false);
   });
@@ -2123,7 +2138,6 @@ footer p { margin: 0 0 6px; }
     if (state.area !== 'cap') p.push('a=' + state.area);
     var off = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.id; });
     if (off.length) p.push('g=' + off.join(','));
-    if (!state.showOpens) p.push('o=0');
     if (state.q) p.push('q=' + encodeURIComponent(state.q));
     if (state.venue) p.push('v=' + encodeURIComponent(state.venue));
     if (state.week) p.push('wk=' + state.week);
@@ -2152,7 +2166,6 @@ footer p { margin: 0 0 6px; }
     if (h.w === '0') state.worldOnly = false;
     if (h.a === 'all' || h.a === 'etc') state.area = h.a;
     if (h.g) h.g.split(',').forEach(function (id) { if (id in state.genres) state.genres[id] = false; });
-    if (h.o === '0') state.showOpens = false;
     if (h.q) { state.q = h.q; $('q').value = h.q; }
     if (h.v) state.venue = h.v;
     if (isDate.test(h.wk || '')) { state.week = mondayOf(h.wk); state.selected = null; if (h.f) state.wfocus = h.f; }
