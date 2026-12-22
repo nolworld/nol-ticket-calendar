@@ -319,6 +319,7 @@ details.grp .list { margin-top: 8px; }
 .mapinfo b { color: var(--ink); font-size: 15px; }
 .mapnote { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
 .leaflet-container { font: inherit; }
+#map.dimtiles .leaflet-tile-pane { filter: brightness(.7) contrast(1.1) saturate(.6); }
 .leaflet-popup-content-wrapper { border-radius: 12px; }
 .leaflet-popup-content { margin: 12px 14px; min-width: 240px; max-width: 300px; font-size: 13px; color: #10132A; }
 .mp h4 { margin: 0 0 2px; font-size: 15px; }
@@ -2468,14 +2469,7 @@ footer p { margin: 0 0 6px; }
       mapLayer = L.layerGroup().addTo(MAP);
     }
     var theme = currentTheme();
-    if (theme !== mapTheme) {
-      if (mapTiles) MAP.removeLayer(mapTiles);
-      mapTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (theme === 'dark' ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', {
-        subdomains: 'abcd', maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-      }).addTo(MAP);
-      mapTheme = theme;
-    }
+    if (theme !== mapTheme) { mapTheme = theme; setTiles(0); }
     setTimeout(function () { MAP.invalidateSize(); }, 0);
 
     var r = mapRange();
@@ -2533,6 +2527,32 @@ footer p { margin: 0 0 6px; }
       else if (bounds.length) MAP.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
       else MAP.setView([36.4, 127.8], 7);
     }
+  }
+  // Map backgrounds, tried in order: if one can't be reached (blocked network, outage), the next is used
+  var OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  function tileSources() {
+    var dark = mapTheme === 'dark';
+    return [
+      { url: 'https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', o: { subdomains: 'abcd', maxZoom: 19, attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } },
+      { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o: { maxZoom: 19, attribution: OSM_ATTR }, dim: dark },
+      { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', o: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }, dim: dark }
+    ];
+  }
+  var tileIndex = 0;
+  function setTiles(i) {
+    var L = window.L, list = tileSources();
+    if (i >= list.length) { $('mapinfo').insertAdjacentHTML('beforeend', '<span>지도 배경을 불러오지 못했어요 (회사·학교 네트워크에서 막혀 있을 수 있어요).</span>'); return; }
+    tileIndex = i;
+    if (mapTiles) MAP.removeLayer(mapTiles);
+    var src = list[i], loaded = 0, failed = 0;
+    mapTiles = L.tileLayer(src.url, src.o);
+    mapTiles.on('tileload', function () { loaded++; });
+    mapTiles.on('tileerror', function () {
+      failed++;
+      if (!loaded && failed >= 4 && tileIndex === i) setTiles(i + 1);
+    });
+    mapTiles.addTo(MAP);
+    $('map').classList.toggle('dimtiles', !!src.dim);
   }
   function REGION_NAME(region) {
     var m = [[/seoul|서울/i, '서울'], [/gyeonggi|경기/i, '경기'], [/incheon|인천/i, '인천'], [/busan|부산/i, '부산'], [/daegu|대구/i, '대구'], [/gwangju|광주/i, '광주'],
