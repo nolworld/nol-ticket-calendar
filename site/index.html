@@ -311,6 +311,27 @@ details.grp .list { margin-top: 8px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; padding: 10px 16px; border-radius: 10px;
   background: var(--ink); color: var(--surface); font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .toast[hidden] { display: none; }
+/* map view */
+.tool .sh { display: none; }
+.mapbox[hidden] { display: none; }
+#map { height: 600px; border-radius: 14px; overflow: hidden; background: var(--surface-2); z-index: 0; }
+.mapinfo { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.mapinfo b { color: var(--ink); font-size: 15px; }
+.mapnote { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+.leaflet-container { font: inherit; }
+.leaflet-popup-content-wrapper { border-radius: 12px; }
+.leaflet-popup-content { margin: 12px 14px; min-width: 240px; max-width: 300px; font-size: 13px; color: #10132A; }
+.mp h4 { margin: 0 0 2px; font-size: 15px; }
+.mp .sub { margin: 0 0 8px; color: #5B6285; font-size: 12px; }
+.mp ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.mp li { padding: 4px 0; border-top: 1px solid #E3E5F0; }
+.mp li button { all: unset; cursor: pointer; display: block; width: 100%; }
+.mp li button:hover .nm { color: #3549FF; }
+.mp .dt { color: #5B6285; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mp .dt i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.mp .nm { display: block; font-weight: 600; }
+.mp .acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.mp .acts button { border: 1px solid #3549FF; background: #3549FF; color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .dlwrap { position: relative; display: inline-flex; }
 .dlmenu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; min-width: 240px; padding: 6px; display: grid; gap: 2px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 19, 42, .16); }
@@ -443,6 +464,10 @@ h3.sec small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
   .ostrip .oh { flex-direction: row; gap: 6px; align-items: baseline; justify-content: flex-start; padding: 0; }
   .ostrip .oc { width: 180px; }
   .lday { grid-template-columns: 48px 1fr; gap: 8px; }
+  #map { height: 62vh; }
+  .tool .lg { display: none; }
+  .tool .sh { display: inline; }
+  .cal-head .nav .tool, .cal-head .nav .dlwrap { flex-basis: 17%; font-size: 12.5px; }
   .cal-head .nav .dlwrap .tool { width: 100%; }
   .dlmenu { left: 0; right: auto; }
   .tour .jump { margin-left: auto; }
@@ -560,10 +585,11 @@ footer p { margin: 0 0 6px; }
         <h2 class="month" id="month" aria-live="polite"></h2>
         <div class="nav">
           <button type="button" id="viewBtn" class="tool" aria-pressed="false" title="달력과 날짜순 목록 사이를 바꿔요">목록 보기</button>
-          <button type="button" id="weekBtn" class="tool" aria-pressed="false">주간 요약</button>
+          <button type="button" id="mapBtn" class="tool" aria-pressed="false" title="공연장 위치를 지도에서 보기">지도</button>
+          <button type="button" id="weekBtn" class="tool" aria-pressed="false"><span class="lg">주간 요약</span><span class="sh">주간</span></button>
           <button type="button" id="statsBtn" class="tool" aria-pressed="false">통계</button>
           <span class="dlwrap">
-            <button type="button" id="dlBtn" class="tool" aria-haspopup="true" aria-expanded="false">내려받기</button>
+            <button type="button" id="dlBtn" class="tool" aria-haspopup="true" aria-expanded="false"><span class="lg">내려받기</span><span class="sh">받기</span></button>
             <span class="dlmenu" id="dlMenu" hidden>
               <button type="button" id="imgBtn"><b>달력 이미지</b><small>보이는 달을 달력 모양 그대로 (PNG)</small></button>
               <button type="button" id="csvBtn"><b>엑셀 목록</b><small>지금 조건의 일정을 표로 (CSV)</small></button>
@@ -581,6 +607,11 @@ footer p { margin: 0 0 6px; }
         <div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div>
       </div>
       <div class="grid" id="grid"></div>
+      <div class="mapbox" id="mapbox" hidden>
+        <div class="mapinfo" id="mapinfo"></div>
+        <div id="map" role="region" aria-label="공연장 지도"></div>
+        <p class="mapnote">핀 크기는 공연 수, 색은 가장 많은 장르예요. 점선 원은 정확한 위치를 찾지 못해 시·도 중심에 모아 둔 공연장이에요.</p>
+      </div>
     </section>
 
     <aside class="panel" id="panel" aria-live="polite"></aside>
@@ -673,7 +704,8 @@ footer p { margin: 0 0 6px; }
         start: e.start, end: e.end, genre: e.genre, url: e.url, krUrl: e.krUrl, run: long, area: e.area || null,
         thumb: e.thumb || null, poster: e.poster || null, region: e.region || '',
         open: e.open || null, sales: Array.isArray(e.sales) && e.sales.length ? e.sales : null,
-        time: e.time || null, runtime: e.runtime || null };
+        time: e.time || null, runtime: e.runtime || null,
+        geo: Array.isArray(e.geo) && e.geo.length >= 2 ? e.geo : null };
     });
     // Ticket opens: the general open, plus each presale round when there is one
     OPENS = [];
@@ -895,10 +927,13 @@ footer p { margin: 0 0 6px; }
       html += '<button type="button" class="' + cls + '" data-date="' + date + '" aria-label="' + esc(label) + '"' +
         (state.selected === date ? ' aria-current="date"' : '') + '>' + inner + '</button>';
     }
-    var asList = state.view === 'list';
+    var asList = state.view === 'list', asMap = state.view === 'map';
     gridEl.classList.toggle('list', asList);
-    $('dow').classList.toggle('hide', asList);
-    gridEl.innerHTML = asList ? listHTML() : html;
+    gridEl.hidden = asMap;
+    $('mapbox').hidden = !asMap;
+    $('dow').classList.toggle('hide', asList || asMap);
+    gridEl.innerHTML = asMap ? '' : asList ? listHTML() : html;
+    if (asMap) renderMap();
     if (animate) { gridEl.classList.remove('swap'); void gridEl.offsetWidth; gridEl.classList.add('swap'); }
   }
 
@@ -2315,7 +2350,7 @@ footer p { margin: 0 0 6px; }
     if (state.week) p.push('wk=' + state.week);
     if (state.wfocus) p.push('f=' + encodeURIComponent(state.wfocus));
     if (state.stats) p.push('st=1');
-    if (state.view === 'list') p.push('view=list');
+    if (state.view === 'list' || state.view === 'map') p.push('view=' + state.view);
     if (state.sale) p.push('s=' + state.sale);
     return p.join('&');
   }
@@ -2343,7 +2378,7 @@ footer p { margin: 0 0 6px; }
     if (h.v) state.venue = h.v;
     if (isDate.test(h.wk || '')) { state.week = mondayOf(h.wk); state.selected = null; if (h.f) state.wfocus = h.f; }
     if (h.st === '1') { state.stats = true; state.week = null; }
-    if (h.view === 'list') state.view = 'list';
+    if (h.view === 'list' || h.view === 'map') state.view = h.view;
     if (/^(live|soon|on)$/.test(h.s || '')) state.sale = h.s;
     syncWeekBtn(); syncStatsBtn(); syncViewBtn();
   }
@@ -2375,15 +2410,148 @@ footer p { margin: 0 0 6px; }
 
   // ---- list view: the month as dated rows, easier to read on a phone ----
   function syncViewBtn() {
-    var list = state.view === 'list';
+    var list = state.view === 'list', map = state.view === 'map';
     $('viewBtn').setAttribute('aria-pressed', String(list));
-    $('viewBtn').textContent = list ? '달력 보기' : '목록 보기';
+    var label = function (lg, sh) { return '<span class="lg">' + lg + '</span><span class="sh">' + sh + '</span>'; };
+    $('viewBtn').innerHTML = list ? label('달력 보기', '달력') : label('목록 보기', '목록');
+    $('mapBtn').setAttribute('aria-pressed', String(map));
+    $('mapBtn').innerHTML = map ? label('달력 보기', '달력') : label('지도', '지도');
   }
   $('viewBtn').addEventListener('click', function () {
     state.view = state.view === 'list' ? 'cal' : 'list';
     try { localStorage.setItem('nol-view', state.view); } catch (e) {}
     syncViewBtn();
     render(true);
+  });
+  // the map is not remembered as the starting view: it loads map tiles, so it opens only when asked
+  $('mapBtn').addEventListener('click', function () {
+    state.view = state.view === 'map' ? 'cal' : 'map';
+    syncViewBtn();
+    render(true);
+  });
+
+  // ---- map view: venues as pins (Leaflet + OpenStreetMap/CARTO tiles, loaded on first use) ----
+  var LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+  var leafletReady = null, MAP = null, mapLayer = null, mapTiles = null, mapTheme = '', mapScope = '';
+  function loadLeaflet() {
+    if (leafletReady) return leafletReady;
+    leafletReady = new Promise(function (ok, fail) {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet'; css.href = LEAFLET + 'leaflet.min.css';
+      document.head.appendChild(css);
+      var js = document.createElement('script');
+      js.src = LEAFLET + 'leaflet.min.js';
+      js.onload = function () { ok(window.L); };
+      js.onerror = function () { leafletReady = null; fail(new Error('leaflet')); };
+      document.head.appendChild(js);
+    });
+    return leafletReady;
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#3549FF'; }
+  function mapRange() {
+    if (state.week) return { a: state.week, b: addDays(state.week, 6), label: fmtRange(state.week, addDays(state.week, 6)) };
+    var b = monthBounds(state.m);
+    return { a: b.a, b: b.b, label: b.y + '년 ' + b.m + '월' };
+  }
+  function renderMap() {
+    var info = $('mapinfo');
+    if (!window.L) {
+      info.innerHTML = '지도를 불러오는 중이에요…';
+      loadLeaflet().then(function () { if (state.view === 'map') renderMap(); }, function () {
+        info.innerHTML = '<b>지도를 불러오지 못했어요.</b> 인터넷 연결을 확인한 뒤 다시 눌러 주세요.';
+      });
+      return;
+    }
+    var L = window.L;
+    if (!MAP) {
+      MAP = L.map('map', { zoomControl: true, attributionControl: true, worldCopyJump: false }).setView([37.5665, 126.978], 11);
+      mapLayer = L.layerGroup().addTo(MAP);
+    }
+    var theme = currentTheme();
+    if (theme !== mapTheme) {
+      if (mapTiles) MAP.removeLayer(mapTiles);
+      mapTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + (theme === 'dark' ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}{r}.png', {
+        subdomains: 'abcd', maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      }).addTo(MAP);
+      mapTheme = theme;
+    }
+    setTimeout(function () { MAP.invalidateSize(); }, 0);
+
+    var r = mapRange();
+    var list = EVENTS.filter(function (e) { return visible(e) && e.start <= r.b && e.end >= r.a; });
+    var noGeo = list.filter(function (e) { return !e.geo; }).length;
+    // one pin per position: halls of the same building share a pin; region centres gather unplaced venues
+    var groups = {};
+    list.forEach(function (e) {
+      if (!e.geo) return;
+      var approx = e.geo[2] === 'r', k = e.geo[0] + ',' + e.geo[1] + (approx ? ',r' : '');
+      var g = groups[k] = groups[k] || { lat: +e.geo[0], lng: +e.geo[1], approx: approx, evs: [], names: {}, keys: {}, place: e.geo[3] || REGION_NAME(e.region) };
+      g.evs.push(e);
+      var nm = venueLabel(e);
+      g.names[nm] = (g.names[nm] || 0) + 1;
+      g.keys[venueKey(e)] = 1;
+    });
+    var arr = Object.keys(groups).map(function (k) { return groups[k]; });
+    mapLayer.clearLayers();
+    var bounds = [];
+    arr.sort(function (a, b) { return b.evs.length - a.evs.length; }).forEach(function (g) {
+      var names = Object.keys(g.names).sort(function (a, b) { return g.names[b] - g.names[a]; });
+      var byGenre = {};
+      g.evs.forEach(function (e) { byGenre[e.genre] = (byGenre[e.genre] || 0) + 1; });
+      var top = Object.keys(byGenre).sort(function (a, b) { return byGenre[b] - byGenre[a]; })[0];
+      var color = cssVar('--g-' + top), n = g.evs.length;
+      var title = g.approx ? (g.place + ' · 위치 대략 (' + names.length + '곳)') : names[0] + (names.length > 1 ? ' 외 ' + (names.length - 1) + '곳' : '');
+      var mk = L.circleMarker([g.lat, g.lng], {
+        radius: Math.min(26, 6 + Math.sqrt(n) * 3.2), color: g.approx ? color : '#ffffff', weight: g.approx ? 2 : 1.5,
+        dashArray: g.approx ? '4 3' : null, fillColor: color, fillOpacity: g.approx ? 0.25 : 0.85
+      });
+      mk.bindTooltip(esc(title) + ' · ' + n + '개', { direction: 'top', offset: [0, -6] });
+      var evs = g.evs.slice().sort(byStart);
+      var html = '<div class="mp"><h4>' + esc(title) + '</h4><p class="sub">' + esc(r.label) + ' 공연 ' + n + '개' +
+        (g.approx ? ' · ' + esc(names.slice(0, 4).join(', ')) + (names.length > 4 ? ' 등' : '') : names.length > 1 ? ' · ' + esc(names.join(', ')) : '') + '</p><ul>' +
+        evs.slice(0, 30).map(function (e) {
+          var d = e.start < r.a ? r.a : e.start, t = e.run ? null : startMinute(e, d);
+          return '<li><button type="button" data-mjump="' + d + '"><span class="dt"><i style="background:' + cssVar('--g-' + e.genre) + '"></i>' +
+            (e.run ? fmtRange(e.start, e.end) : fmt(e.start) + (e.end !== e.start ? '–' + fmt(e.end) : '') + (t === null ? '' : ' ' + hmOf(t))) +
+            (g.approx || names.length > 1 ? ' · ' + esc(venueOf(e)) : '') + '</span><span class="nm">' + esc(nameOf(e)) + '</span></button></li>';
+        }).join('') + (evs.length > 30 ? '<li class="dt">외 ' + (evs.length - 30) + '개</li>' : '') + '</ul>' +
+        (!g.approx && Object.keys(g.keys).length === 1 ? '<div class="acts"><button type="button" data-mvenue="' + esc(Object.keys(g.keys)[0]) + '">이 공연장 일정 달력에서 보기</button></div>' : '') + '</div>';
+      mk.bindPopup(html, { maxWidth: 320, autoPanPaddingTopLeft: [56, 16], autoPanPaddingBottomRight: [16, 16] });
+      mk.addTo(mapLayer);
+      bounds.push([g.lat, g.lng]);
+    });
+    var approxN = arr.filter(function (g) { return g.approx; }).reduce(function (a, g) { return a + Object.keys(g.names).length; }, 0);
+    var placed = arr.filter(function (g) { return !g.approx; }).reduce(function (a, g) { return a + Object.keys(g.names).length; }, 0);
+    info.innerHTML = '<b>' + esc(r.label) + '</b><span>공연 ' + list.length + '개 · 공연장 ' + (placed + approxN) + '곳</span>' +
+      (approxN ? '<span>위치 대략 ' + approxN + '곳(점선 원)</span>' : '') + (noGeo ? '<span>위치 정보 없음 ' + noGeo + '개</span>' : '');
+    // re-centre when what is shown changes, not when the same pins redraw
+    var scope = [state.m, state.week, state.area, state.worldOnly, state.venue, state.q, state.sale, GENRES.map(function (g) { return state.genres[g.id] ? 1 : 0; }).join('')].join('|');
+    if (scope !== mapScope) {
+      mapScope = scope;
+      if (bounds.length === 1) MAP.setView(bounds[0], 14);
+      else if (bounds.length) MAP.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+      else MAP.setView([36.4, 127.8], 7);
+    }
+  }
+  function REGION_NAME(region) {
+    var m = [[/seoul|서울/i, '서울'], [/gyeonggi|경기/i, '경기'], [/incheon|인천/i, '인천'], [/busan|부산/i, '부산'], [/daegu|대구/i, '대구'], [/gwangju|광주/i, '광주'],
+      [/daejeon|대전/i, '대전'], [/ulsan|울산/i, '울산'], [/sejong|세종/i, '세종'], [/gangwon|강원/i, '강원'], [/충북|충청북/i, '충북'], [/충남|충청남/i, '충남'],
+      [/전북|전라북/i, '전북'], [/전남|전라남/i, '전남'], [/경북|경상북/i, '경북'], [/경남|경상남/i, '경남'], [/jeju|제주/i, '제주']];
+    for (var i = 0; i < m.length; i++) if (m[i][0].test(region || '')) return m[i][1];
+    return '지역';
+  }
+  $('mapbox').addEventListener('click', function (e) {
+    var j = e.target.closest('[data-mjump]'), v = e.target.closest('[data-mvenue]');
+    if (!j && !v) return;
+    if (MAP) MAP.closePopup();
+    state.view = 'cal'; syncViewBtn();
+    if (v) { setVenue(v.dataset.mvenue); return; }
+    var d = j.dataset.mjump;
+    state.m = monthIndex(+d.slice(0, 4), +d.slice(5, 7));
+    state.selected = d;
+    render(true);
+    if (window.innerWidth < 1000) panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   function listHTML() {
     var y = Math.floor(state.m / 12), m = state.m % 12 + 1, days = new Date(y, m, 0).getDate();
@@ -2447,6 +2615,7 @@ footer p { margin: 0 0 6px; }
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem('nol-theme', next); } catch (e) {}
     syncThemeBtn();
+    if (state.view === 'map') renderMap();
   });
   syncThemeBtn();
 
