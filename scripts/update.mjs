@@ -263,12 +263,31 @@ async function fetchProduct(code) {
     const pt = typeof info === "string" && info.trim() ? tidyTime(info)
       : typeof start === "string" && /^\d{1,2}:\d{2}$/.test(start.trim()) ? start.trim() : ""
     const rt = Number(findKey(f, "runningTime")) || 0
-    return { data: { n: name.trim(), v: typeof venue === "string" ? venue.trim() : "", s: salesOf(f), ps, pt, rt, k: 7 } }
+    // Venue position, when the page carries one (field names vary, so look for the usual ones)
+    const loc = {}
+    for (const key of LOC_KEYS) {
+      const v = findKey(f, key)
+      if (v !== undefined && v !== null && v !== "" && typeof v !== "object") loc[key] = v
+    }
+    const g = posOf(loc)
+    const data = { n: name.trim(), v: typeof venue === "string" ? venue.trim() : "", s: salesOf(f), ps, pt, rt, k: 7 }
+    if (g) data.g = g
+    return { data, locKeys: Object.keys(loc) }
   } catch {
     return { status: 0 }
   }
 }
 
+const LOC_KEYS = ["latitude", "longitude", "placeLatitude", "placeLongitude", "lat", "lng", "lon", "mapX", "mapY", "gpsX", "gpsY", "placeAddress", "address"]
+const inKorea = (lat, lng) => lat > 32.8 && lat < 38.9 && lng > 124 && lng < 132
+function posOf(loc) {
+  const pairs = [["latitude", "longitude"], ["placeLatitude", "placeLongitude"], ["lat", "lng"], ["lat", "lon"], ["mapY", "mapX"], ["gpsY", "gpsX"]]
+  for (const [a, b] of pairs) {
+    const lat = Number(loc[a]), lng = Number(loc[b])
+    if (inKorea(lat, lng)) return [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5]
+  }
+  return null
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const MAX_READS = 800             // product pages per run; the rest continue the next day
 const READ_BUDGET = 11 * 60e3     // stop reading pages after 11 minutes
@@ -310,7 +329,7 @@ async function updateProducts(goods, worldCodes, sportsCodes, cache) {
   }).sort((a, b) => rank(a) - rank(b) || ((cache[a.goodsCode]?.k || 0) >= 4 ? 1 : 0) - ((cache[b.goodsCode]?.k || 0) >= 4 ? 1 : 0))
     .map((g) => g.goodsCode)
 
-  const stats = { due: due.length, read: 0, failed: 0, statuses: {}, stopped: null }
+  const stats = { due: due.length, read: 0, failed: 0, statuses: {}, stopped: null, locKeys: {} }
   const queue = due.slice(0, MAX_READS)
   let i = 0, blockedInRow = 0
   async function worker() {
@@ -324,6 +343,7 @@ async function updateProducts(goods, worldCodes, sportsCodes, cache) {
       }
       if (r.data) {
         cache[code] = { ...r.data, s: mergeSales(cache[code]?.s, r.data.s), t: Date.now() }
+        for (const k of r.locKeys || []) stats.locKeys[k] = (stats.locKeys[k] || 0) + 1
         stats.read++
         blockedInRow = 0
       } else {
@@ -336,6 +356,176 @@ async function updateProducts(goods, worldCodes, sportsCodes, cache) {
   }
   await Promise.all(Array.from({ length: 2 }, worker))
   if (!stats.stopped && due.length > queue.length) stats.stopped = "limit"
+  return stats
+}
+
+// ---------- venue positions for the map ----------
+// 1) the product page's own position, 2) a hand-checked list of frequent venues,
+// 3) OpenStreetMap search (Nominatim, max 1 request a second; results are kept in events.json
+//    as venueCache so each venue is searched once),
+// 4) otherwise the centre of the venue's region, marked as approximate.
+const KNOWN_VENUES = [
+  [/KSPO\s*DOME|올림픽\s*체조\s*경기장/i, 37.5196, 127.1273],
+  [/티켓링크\s*라이브\s*아레나|핸드볼\s*경기장|Handball/i, 37.5205, 127.1183],
+  [/올림픽\s*홀|Olympic\s*Hall/i, 37.5163, 127.1296],
+  [/우리금융\s*아트홀/i, 37.5188, 127.1262],
+  [/올림픽공원\s*테니스장/i, 37.5216, 127.1158],
+  [/고척\s*스카이\s*돔|Gocheok/i, 37.4982, 126.8671],
+  [/잠실\s*실내\s*체육관|Jamsil\s*Indoor/i, 37.5167, 127.0757],
+  [/잠실[^,]{0,10}주\s*경기장|Jamsil\s*(Olympic\s*)?(Main\s*)?Stadium/i, 37.5157, 127.0728],
+  [/잠실[^,]{0,10}야구장|Jamsil\s*Baseball/i, 37.5122, 127.0719],
+  [/잠실\s*학생\s*체육관/i, 37.5141, 127.0697],
+  [/서울\s*월드컵\s*경기장|Seoul\s*World\s*Cup\s*Stadium/i, 37.5683, 126.8972],
+  [/장충\s*체육관|Jangchung/i, 37.5583, 127.0070],
+  [/블루\s*스퀘어|BLUE\s*SQUARE/i, 37.5408, 127.0029],
+  [/샤롯데\s*씨어터|Charlotte\s*Theater/i, 37.5112, 127.1003],
+  [/롯데\s*콘서트홀/i, 37.5131, 127.1025],
+  [/롯데\s*뮤지엄|롯데월드타워/i, 37.5126, 127.1026],
+  [/예술의\s*전당(?!.*(제천|청주|대전|광주|세종|의정부|안산|군포|이천))|Seoul\s*Arts\s*Center/i, 37.4786, 127.0118],
+  [/세종\s*문화\s*회관|Sejong\s*Center/i, 37.5726, 126.9757],
+  [/코엑스|COEX/i, 37.5118, 127.0592],
+  [/LG\s*아트센터|LG\s*Arts\s*Center/i, 37.5669, 126.8296],
+  [/충무\s*아트센터|Chungmu\s*Arts/i, 37.5655, 127.0154],
+  [/국립\s*극장|National\s*Theater\s*of\s*Korea/i, 37.5528, 127.0013],
+  [/국립\s*정동\s*극장/i, 37.5660, 126.9729],
+  [/디큐브\s*링크\s*아트센터|D-?CUBE/i, 37.5084, 126.8893],
+  [/인스파이어|INSPIRE|네이버\s*아레나|NAVER\s*ARENA/i, 37.4643, 126.3897],
+  [/킨텍스|KINTEX/i, 37.6672, 126.7452],
+  [/고양\s*종합\s*운동장|고양\s*스타디움/i, 37.6774, 126.7434],
+  [/벡스코|BEXCO/i, 35.1690, 129.1361],
+  [/소향\s*씨어터/i, 35.1696, 129.1306],
+  [/드림\s*씨어터/i, 35.1460, 129.0670],
+  [/엑스코|EXCO/i, 35.9070, 128.6131],
+  [/대구\s*삼성\s*라이온즈\s*파크/i, 35.8411, 128.6817],
+  [/수원\s*월드컵\s*경기장/i, 37.2865, 127.0369],
+  [/수원\s*KT\s*위즈\s*파크/i, 37.2998, 127.0097],
+  [/광주\s*기아\s*챔피언스\s*필드/i, 35.1683, 126.8890],
+  [/국립\s*중앙\s*박물관/i, 37.5239, 126.9803],
+  [/덕수궁/i, 37.5658, 126.9751],
+  [/경복궁/i, 37.5796, 126.9770],
+  [/창덕궁/i, 37.5794, 126.9910],
+  [/창경궁/i, 37.5788, 126.9949],
+  [/경희궁/i, 37.5712, 126.9686],
+  [/동대문\s*디자인\s*플라자|DDP/i, 37.5665, 127.0092],
+  [/더현대\s*서울/i, 37.5259, 126.9284],
+  [/송도\s*컨벤시아/i, 37.3884, 126.6407],
+]
+// Region centres, used when a venue can't be placed (approximate)
+const REGION_CENTRES = [
+  [/seoul|서울/i, "서울", 37.5665, 126.9780], [/gyeonggi|경기/i, "경기", 37.2636, 127.0286], [/incheon|인천/i, "인천", 37.4563, 126.7052],
+  [/busan|부산/i, "부산", 35.1796, 129.0756], [/daegu|대구/i, "대구", 35.8714, 128.6014], [/gwangju|광주/i, "광주", 35.1595, 126.8526],
+  [/daejeon|대전/i, "대전", 36.3504, 127.3845], [/ulsan|울산/i, "울산", 35.5384, 129.3114], [/sejong|세종/i, "세종", 36.4800, 127.2890],
+  [/gangwon|강원/i, "강원", 37.8813, 127.7298], [/충북|충청북|chungbuk/i, "충북", 36.6424, 127.4890], [/충남|충청남|chungnam/i, "충남", 36.8151, 127.1139],
+  [/전북|전라북|jeonbuk/i, "전북", 35.8242, 127.1480], [/전남|전라남|jeonnam/i, "전남", 34.8118, 126.3922],
+  [/경북|경상북|gyeongbuk/i, "경북", 36.5684, 128.7294], [/경남|경상남|gyeongnam/i, "경남", 35.2280, 128.6811], [/jeju|제주/i, "제주", 33.4996, 126.5312],
+]
+// City names in a venue name, for venues whose region is missing or too broad (approximate too)
+const CITY_CENTRES = [
+  // Seoul neighbourhoods often named in small venues
+  ["대학로|명륜|혜화", 37.5822, 127.0018], ["홍대|합정|상수|서교", 37.5563, 126.9236], ["성수", 37.5445, 127.0560], ["한남", 37.5340, 127.0026],
+  ["북촌|삼청|서촌|인사동", 37.5800, 126.9840], ["신사|압구정|가로수|청담", 37.5230, 127.0300], ["강남|역삼|선릉|삼성동", 37.5030, 127.0400],
+  ["여의도", 37.5219, 126.9245], ["이태원|용산", 37.5345, 126.9940], ["명동|을지로|충무로", 37.5636, 126.9900], ["신촌|이대", 37.5598, 126.9425],
+  ["수원", 37.2636, 127.0286], ["성남", 37.4200, 127.1265], ["고양|일산", 37.6584, 126.8320], ["용인", 37.2411, 127.1776], ["안양", 37.3943, 126.9568],
+  ["부천", 37.5034, 126.7660], ["파주", 37.7600, 126.7800], ["광명", 37.4786, 126.8646], ["하남", 37.5393, 127.2149], ["이천", 37.2720, 127.4350],
+  ["평택", 36.9921, 127.1129], ["안산", 37.3219, 126.8309], ["군포", 37.3616, 126.9352], ["의정부", 37.7381, 127.0338], ["화성|동탄", 37.1996, 126.8312],
+  ["시흥", 37.3800, 126.8029], ["구리", 37.5943, 127.1296], ["포천", 37.8949, 127.2003], ["김포", 37.6153, 126.7156], ["남양주", 37.6360, 127.2165],
+  ["강릉", 37.7519, 128.8761], ["원주", 37.3422, 127.9202], ["춘천", 37.8813, 127.7298], ["태백", 37.1641, 128.9856], ["인제", 38.0697, 128.1707],
+  ["여수", 34.7604, 127.6622], ["순천", 34.9507, 127.4872], ["광양", 34.9407, 127.6959], ["목포", 34.8118, 126.3922], ["담양", 35.3211, 126.9882],
+  ["영암", 34.8002, 126.6967], ["함평", 35.0659, 126.5165], ["청주", 36.6424, 127.4890], ["충주", 36.9910, 127.9259], ["제천", 37.1326, 128.1910],
+  ["천안", 36.8151, 127.1139], ["아산|이순신", 36.7898, 127.0018], ["공주", 36.4465, 127.1190], ["부여", 36.2756, 126.9098], ["전주", 35.8242, 127.1480],
+  ["익산", 35.9483, 126.9577], ["군산", 35.9676, 126.7366], ["포항", 36.0190, 129.3435], ["경주", 35.8562, 129.2247], ["안동", 36.5684, 128.7294],
+  ["구미", 36.1195, 128.3446], ["창원", 35.2280, 128.6811], ["김해", 35.2285, 128.8894], ["진주", 35.1800, 128.1076], ["함양", 35.5205, 127.7251],
+  ["대구", 35.8714, 128.6014], ["부산|해운대|광안", 35.1796, 129.0756], ["광주", 35.1595, 126.8526], ["대전", 36.3504, 127.3845], ["울산", 35.5384, 129.3114],
+  ["인천|송도|부평", 37.4563, 126.7052], ["제주", 33.4996, 126.5312], ["세종", 36.4800, 127.2890],
+].map(([re, lat, lng]) => [new RegExp(re), re.split("|")[0], lat, lng])
+const regionCentre = (region) => REGION_CENTRES.find((r) => r[0].test(region || "")) || null
+// Approximate spot: a city named in the venue name, else the region's centre
+const roughSpot = (name, region) => CITY_CENTRES.find((c) => c[0].test(name || "")) || regionCentre(region)
+const venueKeyOf = (e) => (e.venueKo || e.venue || "").replace(/\s+/g, "").toLowerCase()
+const distKm = (a, b, c, d) => {
+  const R = 6371, rad = Math.PI / 180, x = (d - b) * rad * Math.cos(((a + c) / 2) * rad), y = (c - a) * rad
+  return Math.sqrt(x * x + y * y) * R
+}
+const GEO_UA = "nol-ticket-calendar/1.0 (+https://github.com/nolworld/nol-ticket-calendar)"
+const MAX_GEO = 150                 // OpenStreetMap searches per run (about 3 minutes); the rest continue the next day
+const GEO_RETRY = 30 * 864e5        // try a venue that wasn't found again after 30 days
+
+function geoQueries(name) {
+  const clean = name.replace(/\(.*?\)|（.*?）|\[.*?\]|［.*?］/g, " ").replace(/[＆&·,/]+/g, " ").replace(/\s+/g, " ").trim()
+  const words = clean.split(" ")
+  const qs = [clean]
+  // drop a hall or room name at the end: "블루스퀘어 우리은행홀" -> "블루스퀘어"
+  if (words.length > 1 && /(홀|관|극장|씨어터|시어터|스테이지|룸|마당|전시장|전시실|미술관|센터|당|하우스|아레나|스튜디오)$|^\d/.test(words[words.length - 1])) qs.push(words.slice(0, -1).join(" "))
+  if (words.length > 2) qs.push(words.slice(0, 2).join(" "))
+  // the first word alone when it is a place name on its own ("성남아트센터", "대학로")
+  if (words.length > 1 && /[\uAC00-\uD7A3]{3,}/.test(words[0])) qs.push(words[0])
+  return [...new Set(qs)].filter((q) => q.length >= 2)
+}
+async function nominatim(q) {
+  const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=kr&accept-language=ko&q=" + encodeURIComponent(q)
+  const res = await fetch(url, { headers: { "user-agent": GEO_UA, referer: "https://nolworld.github.io/nol-ticket-calendar/" }, signal: AbortSignal.timeout(15_000) })
+  if (!res.ok) throw new Error("HTTP " + res.status)
+  const list = await res.json()
+  return Array.isArray(list) && list[0] ? [Number(list[0].lat), Number(list[0].lon)] : null
+}
+// Fill e.geo = [lat, lng, how] for every event; how: p page, k known list, o OpenStreetMap, r region centre
+async function placeVenues(events, names, venues) {
+  const stats = { venues: 0, page: 0, known: 0, osm: 0, region: 0, none: 0, searched: 0, found: 0, errors: 0 }
+  // which venues to look up, most-used upcoming ones first
+  const todayKst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)
+  const use = new Map()
+  for (const e of events) {
+    const k = venueKeyOf(e)
+    if (!k) continue
+    const u = use.get(k) || { name: e.venueKo || e.venue, region: e.region, n: 0, page: null }
+    u.n += e.end >= todayKst ? 10 : 1
+    if (!u.region && e.region) u.region = e.region
+    const g = names[e.id]?.g
+    if (g && !u.page) u.page = g
+    use.set(k, u)
+  }
+  const pending = []
+  for (const [k, u] of use) {
+    const v = venues[k]
+    if (u.page) { venues[k] = { g: u.page, s: "p", t: Date.now() }; continue }
+    const known = KNOWN_VENUES.find((r) => r[0].test(u.name))
+    if (known) { venues[k] = { g: [known[1], known[2]], s: "k", t: Date.now() }; continue }
+    if (v && v.s === "o" && v.g) continue
+    if (v && v.s === "x" && Date.now() - v.t < GEO_RETRY) continue
+    pending.push([k, u])
+  }
+  pending.sort((a, b) => b[1].n - a[1].n)
+  let blocked = false
+  for (const [k, u] of pending) {
+    if (blocked || stats.searched >= MAX_GEO) break
+    const centre = roughSpot(u.name, u.region)
+    let hit = null
+    for (const q of geoQueries(u.name)) {
+      stats.searched++
+      try {
+        const g = await nominatim(q)
+        // keep only results near the venue's region (names repeat across cities)
+        if (g && inKorea(g[0], g[1]) && (!centre || distKm(g[0], g[1], centre[2], centre[3]) < (/서울|인천|부산|대구|광주|대전|울산|세종/.test(centre[1]) ? 45 : 130))) { hit = g; break }
+      } catch (err) {
+        stats.errors++
+        if (/HTTP (403|429)/.test(String(err))) blocked = true
+      }
+      await sleep(1100)
+      if (blocked) break
+    }
+    if (blocked) break
+    venues[k] = hit ? { g: [Math.round(hit[0] * 1e5) / 1e5, Math.round(hit[1] * 1e5) / 1e5], s: "o", q: u.name, t: Date.now() } : { s: "x", q: u.name, t: Date.now() }
+    if (hit) stats.found++
+  }
+  for (const e of events) {
+    const k = venueKeyOf(e), v = venues[k]
+    if (v && v.g) { e.geo = [v.g[0], v.g[1], v.s]; stats[v.s === "p" ? "page" : v.s === "k" ? "known" : "osm"]++; continue }
+    const c = roughSpot(e.venueKo || e.venue, e.region)
+    if (c) { e.geo = [c[2], c[3], "r", c[1]]; stats.region++ } else { delete e.geo; stats.none++ }
+  }
+  stats.venues = use.size
+  // drop venues no longer used for a year
+  for (const k of Object.keys(venues)) if (!use.has(k) && Date.now() - (venues[k].t || 0) > 365 * 864e5) delete venues[k]
   return stats
 }
 
@@ -546,6 +736,11 @@ async function main() {
   }
   events.sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
 
+  // Map positions (never fails the run)
+  let geo = null
+  const venueCache = prevData.venueCache && typeof prevData.venueCache === "object" ? prevData.venueCache : {}
+  try { geo = await placeVenues(events, names, venueCache) } catch (err) { console.error("Venue positions skipped:", err) }
+
   const cached = codes.filter((c) => names[c] && (names[c].k || 0) >= 4).length
   // Summary at the top of the data: every product with a presale and how it is labeled
   const presales = events.filter((e) => e.sales && !e.archived).map((e) =>
@@ -556,7 +751,8 @@ async function main() {
   const regions = {}
   for (const e of events) if (!e.archived) { const k = `${e.region || "(없음)"}→${e.area || "?"}`; regions[k] = (regions[k] || 0) + 1 }
   pages.regions = regions
-  const data = { updatedAt: new Date().toISOString(), pages, backfilled, salesRestored, source: "https://world.nol.com/en/ticket", counts, events }
+  pages.geo = geo
+  const data = { updatedAt: new Date().toISOString(), pages, backfilled, salesRestored, source: "https://world.nol.com/en/ticket", counts, events, venueCache }
   fs.mkdirSync("site", { recursive: true })
   fs.mkdirSync("data", { recursive: true })
   fs.writeFileSync(OUT, JSON.stringify(data))
