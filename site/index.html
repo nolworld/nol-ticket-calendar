@@ -333,6 +333,14 @@ details.grp .list { margin-top: 8px; }
 .mp .dt { color: #5B6285; font-size: 12px; font-variant-numeric: tabular-nums; }
 .mp .dt i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
 .mp .nm { display: block; font-weight: 600; }
+.mp .maplinks { margin-top: 10px; padding-top: 8px; border-top: 1px solid #E3E5F0; font-size: 12px; color: #5B6285; }
+.mp .maplinks .mt { margin-right: 6px; }
+.mp .maplinks summary { cursor: pointer; }
+.mp .ml { display: inline-flex; gap: 4px; }
+.mp .ml a { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid #D5D9EA; color: #10132A; text-decoration: none; font-weight: 600; }
+.mp .ml a:hover { border-color: #3549FF; color: #3549FF; }
+.mp .mlv { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0; }
+.mp .mlv .vn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #10132A; }
 .mp .acts { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
 .mp .acts button { border: 1px solid #3549FF; background: #3549FF; color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .dlwrap { position: relative; display: inline-flex; }
@@ -2517,7 +2525,8 @@ footer p { margin: 0 0 6px; }
             (e.run ? fmtRange(e.start, e.end) : fmt(e.start) + (e.end !== e.start ? '–' + fmt(e.end) : '') + (t === null ? '' : ' ' + hmOf(t))) +
             (g.approx || names.length > 1 ? ' · ' + esc(venueOf(e)) : '') + '</span><span class="nm">' + esc(nameOf(e)) + '</span></button></li>';
         }).join('') + (evs.length > 30 ? '<li class="dt">외 ' + (evs.length - 30) + '개</li>' : '') + '</ul>' +
-        (!g.approx && Object.keys(g.keys).length === 1 ? '<div class="acts"><button type="button" data-mvenue="' + esc(Object.keys(g.keys)[0]) + '">이 공연장 일정 달력에서 보기</button></div>' : '') + '</div>';
+        (!g.approx && Object.keys(g.keys).length === 1 ? '<div class="acts"><button type="button" data-mvenue="' + esc(Object.keys(g.keys)[0]) + '">이 공연장 일정 달력에서 보기</button></div>' : '') +
+        mapLinksHTML(evs) + '</div>';
       mk.bindPopup(html, { maxWidth: 320, autoPanPaddingTopLeft: [56, 16], autoPanPaddingBottomRight: [16, 16] });
       mk.addTo(mapLayer);
       bounds.push([g.lat, g.lng]);
@@ -2591,6 +2600,25 @@ footer p { margin: 0 0 6px; }
     var src = tileSources()[tileIndex];
     el.innerHTML = '배경: ' + src.name + (src.outline ? ' (지도 서버에 연결되지 않아 기본 윤곽선으로 보여요)' : tileStat.loaded ? '' : ' 불러오는 중…' + (tileStat.failed ? ' (실패 ' + tileStat.failed + ')' : '')) +
       ' <button type="button" id="tileNext">배경 바꾸기</button>';
+  }
+  // Links that open a venue in Google Maps, Kakao Map or Naver Map (by its Korean name)
+  function mapLinksHTML(evs) {
+    var seen = {}, venues = [];
+    evs.forEach(function (e) {
+      var q = (e.venue || e.wvenue || '').trim();
+      if (!q || seen[q]) return;
+      seen[q] = 1; venues.push(q);
+    });
+    if (!venues.length) return '';
+    var row = function (q) {
+      var u = encodeURIComponent(q);
+      return '<span class="ml"><a href="https://www.google.com/maps/search/?api=1&query=' + u + '" target="_blank" rel="noopener">구글</a>' +
+        '<a href="https://map.kakao.com/link/search/' + u + '" target="_blank" rel="noopener">카카오</a>' +
+        '<a href="https://map.naver.com/p/search/' + u + '" target="_blank" rel="noopener">네이버</a></span>';
+    };
+    if (venues.length === 1) return '<div class="maplinks"><span class="mt">지도 앱에서 열기</span>' + row(venues[0]) + '</div>';
+    return '<details class="maplinks"><summary>공연장별 지도 앱에서 열기 (' + venues.length + '곳)</summary>' +
+      venues.slice(0, 12).map(function (q) { return '<div class="mlv"><span class="vn">' + esc(q) + '</span>' + row(q) + '</div>'; }).join('') + '</details>';
   }
   function REGION_NAME(region) {
     var m = [[/seoul|서울/i, '서울'], [/gyeonggi|경기/i, '경기'], [/incheon|인천/i, '인천'], [/busan|부산/i, '부산'], [/daegu|대구/i, '대구'], [/gwangju|광주/i, '광주'],
