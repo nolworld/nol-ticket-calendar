@@ -2471,7 +2471,12 @@ footer p { margin: 0 0 6px; }
       mapLayer = L.layerGroup().addTo(MAP);
     }
     var theme = currentTheme();
-    if (theme !== mapTheme) { mapTheme = theme; setTiles(0); }
+    if (theme !== mapTheme) {
+      mapTheme = theme;
+      var saved = 0;
+      try { saved = Math.max(0, tileSources().findIndex(function (x) { return x.name === localStorage.getItem('nol-map-bg'); })); } catch (e) {}
+      setTiles(saved);
+    }
     setTimeout(function () { MAP.invalidateSize(); }, 0);
 
     var r = mapRange();
@@ -2540,8 +2545,8 @@ footer p { margin: 0 0 6px; }
   function tileSources() {
     var dark = mapTheme === 'dark';
     return [
-      { name: 'CARTO', url: 'https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}.png', o: { subdomains: 'abcd', maxZoom: 19, attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } },
       { name: 'OpenStreetMap', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o: { maxZoom: 19, attribution: OSM_ATTR }, dim: dark },
+      { name: 'CARTO', url: 'https://{s}.basemaps.cartocdn.com/' + (dark ? 'dark_all' : 'light_all') + '/{z}/{x}/{y}.png', o: { subdomains: 'abcd', maxZoom: 19, attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } },
       { name: 'Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', o: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }, dim: dark },
       { name: '윤곽선', outline: true }
     ];
@@ -2595,7 +2600,11 @@ footer p { margin: 0 0 6px; }
     return '지역';
   }
   $('mapbox').addEventListener('click', function (e) {
-    if (e.target.closest('#tileNext')) { setTiles(tileIndex + 1); return; }
+    if (e.target.closest('#tileNext')) {
+      setTiles(tileIndex + 1);
+      try { localStorage.setItem('nol-map-bg', tileSources()[tileIndex].name); } catch (err) {}
+      return;
+    }
     var j = e.target.closest('[data-mjump]'), v = e.target.closest('[data-mvenue]');
     if (!j && !v) return;
     if (MAP) MAP.closePopup();
