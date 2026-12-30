@@ -68,6 +68,8 @@ jobs:
             echo "No changes"
           else
             git commit -m "Update calendar data $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M KST')"
+            # files may have been uploaded while this ran: take those in first, then save
+            git pull --rebase --autostash origin main || { git rebase --abort; git pull --no-rebase -X ours origin main; }
             git push
           fi
 
