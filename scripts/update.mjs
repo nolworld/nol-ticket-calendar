@@ -423,7 +423,7 @@ const REGION_CENTRES = [
 const CITY_CENTRES = [
   // Seoul neighbourhoods often named in small venues
   ["대학로|명륜|혜화", 37.5822, 127.0018], ["홍대|합정|상수|서교", 37.5563, 126.9236], ["성수", 37.5445, 127.0560], ["한남", 37.5340, 127.0026],
-  ["북촌|삼청|서촌|인사동", 37.5800, 126.9840], ["신사|압구정|가로수|청담", 37.5230, 127.0300], ["강남|역삼|선릉|삼성동", 37.5030, 127.0400],
+  ["북촌|삼청|서촌|인사동", 37.5800, 126.9840], ["신사동|압구정|가로수길|청담", 37.5230, 127.0300], ["강남|역삼|선릉|삼성동", 37.5030, 127.0400],
   ["여의도", 37.5219, 126.9245], ["이태원|용산", 37.5345, 126.9940], ["명동|을지로|충무로", 37.5636, 126.9900], ["신촌|이대", 37.5598, 126.9425],
   ["수원", 37.2636, 127.0286], ["성남", 37.4200, 127.1265], ["고양|일산", 37.6584, 126.8320], ["용인", 37.2411, 127.1776], ["안양", 37.3943, 126.9568],
   ["부천", 37.5034, 126.7660], ["파주", 37.7600, 126.7800], ["광명", 37.4786, 126.8646], ["하남", 37.5393, 127.2149], ["이천", 37.2720, 127.4350],
@@ -440,7 +440,29 @@ const CITY_CENTRES = [
 ].map(([re, lat, lng]) => [new RegExp(re), re.split("|")[0], lat, lng])
 const regionCentre = (region) => REGION_CENTRES.find((r) => r[0].test(region || "")) || null
 // Approximate spot: a city named in the venue name, else the region's centre
-const roughSpot = (name, region) => CITY_CENTRES.find((c) => c[0].test(name || "")) || regionCentre(region)
+// the place word that comes first in the name wins ("대구미술관" is 대구, not 구미)
+function citySpot(name) {
+  let best = null, at = Infinity
+  for (const c of CITY_CENTRES) {
+    const m = (name || "").match(c[0])
+    if (m && m.index < at) { best = c; at = m.index }
+  }
+  return best
+}
+const roughSpot = (name, region) => citySpot(name) || regionCentre(region)
+// How far a search result may be from that spot: a Seoul neighbourhood 6 km, a city 25 km,
+// a metropolitan city 45 km, a province 130 km. Road names like "대학로" exist in many cities.
+const SEOUL_HOODS = /^(대학로|홍대|성수|한남|북촌|신사동|강남|여의도|이태원|명동|신촌)$/
+const METROS = /^(서울|인천|부산|대구|광주|대전|울산|세종)$/
+const PROVINCES = /^(경기|강원|충북|충남|전북|전남|경북|경남|제주)$/
+function spotRadius(spot) {
+  const n = spot[1]
+  if (SEOUL_HOODS.test(n)) return 8
+  if (METROS.test(n)) return 45
+  if (PROVINCES.test(n)) return 130
+  return 25
+}
+const nearSpot = (g, spot) => !spot || distKm(g[0], g[1], spot[2], spot[3]) <= spotRadius(spot)
 const venueKeyOf = (e) => (e.venueKo || e.venue || "").replace(/\s+/g, "").toLowerCase()
 const distKm = (a, b, c, d) => {
   const R = 6371, rad = Math.PI / 180, x = (d - b) * rad * Math.cos(((a + c) / 2) * rad), y = (c - a) * rad
@@ -458,7 +480,8 @@ function geoQueries(name) {
   if (words.length > 1 && /(홀|관|극장|씨어터|시어터|스테이지|룸|마당|전시장|전시실|미술관|센터|당|하우스|아레나|스튜디오)$|^\d/.test(words[words.length - 1])) qs.push(words.slice(0, -1).join(" "))
   if (words.length > 2) qs.push(words.slice(0, 2).join(" "))
   // the first word alone when it is a place name on its own ("성남아트센터", "대학로")
-  if (words.length > 1 && /[\uAC00-\uD7A3]{3,}/.test(words[0])) qs.push(words[0])
+  // (not a road name such as "대학로" or "테헤란로": those exist in many cities)
+  if (words.length > 1 && /[\uAC00-\uD7A3]{3,}/.test(words[0]) && !/(로|길)$/.test(words[0])) qs.push(words[0])
   return [...new Set(qs)].filter((q) => q.length >= 2)
 }
 async function nominatim(q) {
@@ -490,7 +513,11 @@ async function placeVenues(events, names, venues) {
     if (u.page) { venues[k] = { g: u.page, s: "p", t: Date.now() }; continue }
     const known = KNOWN_VENUES.find((r) => r[0].test(u.name))
     if (known) { venues[k] = { g: [known[1], known[2]], s: "k", t: Date.now() }; continue }
-    if (v && v.s === "o" && v.g) continue
+    if (v && v.s === "o" && v.g) {
+      if (nearSpot(v.g, roughSpot(u.name, u.region))) continue
+      stats.rejected = (stats.rejected || 0) + 1     // too far from where the name says it is: search again
+      delete venues[k]
+    }
     if (v && v.s === "x" && Date.now() - v.t < GEO_RETRY) continue
     pending.push([k, u])
   }
@@ -505,7 +532,7 @@ async function placeVenues(events, names, venues) {
       try {
         const g = await nominatim(q)
         // keep only results near the venue's region (names repeat across cities)
-        if (g && inKorea(g[0], g[1]) && (!centre || distKm(g[0], g[1], centre[2], centre[3]) < (/서울|인천|부산|대구|광주|대전|울산|세종/.test(centre[1]) ? 45 : 130))) { hit = g; break }
+        if (g && inKorea(g[0], g[1]) && nearSpot(g, centre)) { hit = g; break }
       } catch (err) {
         stats.errors++
         if (/HTTP (403|429)/.test(String(err))) blocked = true
