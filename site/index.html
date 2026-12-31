@@ -183,6 +183,28 @@ details.grp .list { margin-top: 8px; }
   :root:not([data-theme="light"]) .themebtn .sun { display: block; }
   :root:not([data-theme="light"]) .themebtn .moon { display: none; }
 }
+.vsel { position: relative; }
+.vbtn { max-width: 260px; padding: 10px 34px 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-align: left;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238A90AE' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color: var(--ink); font: inherit; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vbtn.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; font-weight: 600; }
+.vpop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: 340px; max-width: 92vw; padding: 8px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(16, 19, 42, .18); }
+.vpop[hidden] { display: none; }
+.vpop input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; }
+.vlist { max-height: 360px; overflow-y: auto; margin: 6px 0; }
+.vlist h6 { margin: 8px 6px 4px; font-size: 11px; font-weight: 700; color: var(--ink-2); }
+.vopt { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.vopt:hover { background: var(--surface-2); }
+.vopt input { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; }
+.vopt .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vopt .n { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.vempty { padding: 12px 6px; font-size: 13px; color: var(--ink-2); }
+.vfoot { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.vfoot span { flex: 1; }
+.vfoot button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.vfoot button.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.qhint .vchips-all { border-style: dashed; color: var(--ink-2); font-weight: 400; }
 .vsel select { appearance: none; -webkit-appearance: none; max-width: 230px; padding: 10px 34px 10px 14px; border: 1px solid var(--line);
   border-radius: 10px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238A90AE' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;
   color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; text-overflow: ellipsis; }
@@ -461,6 +483,8 @@ h3.sec small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
   .search { width: 100%; }
   .vsel { width: 100%; }
   .vsel select { width: 100%; max-width: none; padding: 8px 34px 8px 12px; font-size: 14px; }
+  .vbtn { width: 100%; max-width: none; padding: 8px 34px 8px 12px; font-size: 14px; }
+  .vpop { width: 100%; max-width: none; box-sizing: border-box; }
   .search input { width: 100%; padding: 8px 12px; font-size: 14px; }
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px -12px 10px; padding: 0 12px; }
   .chip { flex-shrink: 0; padding: 5px 10px; font-size: 13px; }
@@ -574,10 +598,14 @@ footer p { margin: 0 0 6px; }
       <button type="button" data-a="etc" aria-pressed="false">그 외 지역</button>
     </div>
     </div>
-    <label class="vsel">
-      <span class="sr">공연장</span>
-      <select id="venue"><option value="">모든 공연장</option></select>
-    </label>
+    <div class="vsel" id="vsel">
+      <button type="button" id="venueBtn" class="vbtn" aria-haspopup="true" aria-expanded="false">모든 공연장</button>
+      <div class="vpop" id="vpop" hidden>
+        <input type="search" id="vq" placeholder="공연장 이름으로 찾기" autocomplete="off" aria-label="공연장 이름으로 찾기">
+        <div class="vlist" id="vlist" role="group" aria-label="공연장 (여러 곳 선택 가능)"></div>
+        <div class="vfoot"><span id="vcount"></span><button type="button" id="vclear">선택 해제</button><button type="button" id="vdone" class="pri">완료</button></div>
+      </div>
+    </div>
     <div class="search">
       <label><span class="sr">공연, 아티스트, 공연장 이름으로 검색</span>
       <input type="search" id="q" placeholder="공연, 아티스트, 공연장 이름으로 검색" autocomplete="off"
@@ -772,8 +800,20 @@ footer p { margin: 0 0 6px; }
     if (a >= 0) return 'alias' + a; return (venueOf(x) || x.wvenue || '').replace(/\s+/g, '').toLowerCase(); }
   function atVenue(x) {
     if (!state.venue) return true;
-    if (state.venue.indexOf('major:') === 0) return venueRank(x) === +state.venue.slice(6);
-    return venueKey(x) === state.venue;
+    var keys = venueKeys(), k = venueKey(x), rank = null;
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf('major:') === 0) {
+        if (rank === null) rank = venueRank(x);
+        if (rank === +keys[i].slice(6)) return true;
+      } else if (keys[i] === k) return true;
+    }
+    return false;
+  }
+  // Several venues can be chosen; state.venue holds their keys joined by "|"
+  function venueKeys() { return state.venue ? state.venue.split('|') : []; }
+  function venuesTitle() {
+    var keys = venueKeys();
+    return keys.length > 1 ? venueTitle(keys[0]) + ' 외 ' + (keys.length - 1) + '곳' : venueTitle(keys[0] || '');
   }
   // Name of the chosen venue (or major venue group) for titles and file names
   function venueTitle(key) {
@@ -1259,7 +1299,7 @@ footer p { margin: 0 0 6px; }
     var cond = [state.worldOnly ? 'NOL World 판매' : 'NOL 전체', (AREA_LABEL[state.area] || '전체 지역').trim()];
     var offG = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.name; });
     if (offG.length && offG.length < GENRES.length) cond.push(GENRES.filter(function (g) { return state.genres[g.id]; }).map(function (g) { return g.name; }).join('·') + '만');
-    if (state.venue) cond.unshift(venueTitle(state.venue));
+    if (state.venue) cond.unshift(venuesTitle());
     if (state.sale) cond.push({ live: '선예매 진행 중', soon: '오픈 예정', on: '예매 중' }[state.sale]);
     ctx.font = F(14); ctx.fillStyle = INK2; ctx.textAlign = 'right'; ctx.fillText(cond.join(' · '), W - P, y + 14); ctx.textAlign = 'left';
     y += 46;
@@ -1433,7 +1473,7 @@ footer p { margin: 0 0 6px; }
         e.url || '', e.krUrl || ''].map(csvCell).join(',');
     });
     var tags = (state.worldOnly ? 'NOLWorld' : 'NOL전체') + '_' + ({ all: '전체지역', cap: '서울수도권', etc: '그외지역' })[state.area] +
-      (state.venue ? '_' + venueTitle(state.venue).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 20) : '');
+      (state.venue ? '_' + venuesTitle().replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 20) : '');
     var blob = new Blob(['\uFEFF' + head.join(',') + '\r\n' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -1518,7 +1558,7 @@ footer p { margin: 0 0 6px; }
     var offG = GENRES.filter(function (g) { return !state.genres[g.id]; }).map(function (g) { return g.name; });
     if (offG.length) cond.push(offG.join('·') + ' 제외');
     if (!state.showOpens) cond.push('티켓 오픈 숨김');
-    if (state.venue) cond.unshift(venueTitle(state.venue));
+    if (state.venue) cond.unshift(venuesTitle());
     if (state.q) cond.unshift('검색: ' + state.q);
     ctx.font = F(15); ctx.fillStyle = '#5B6285';
     ctx.textAlign = 'right';
@@ -2228,43 +2268,91 @@ footer p { margin: 0 0 6px; }
     state.m = next.m;
     state.selected = null;
   }
-  // venue picker: upcoming shows under the current seller, region and genre choices
+  // venue picker: several venues can be ticked; counts are upcoming shows under the current choices
+  var VENUE_OPTS = [];
   function buildVenues() {
-    var sel = $('venue'), counts = {}, names = {};
+    var counts = {}, names = {}, alt = {};
     EVENTS.forEach(function (e) {
       if (e.end < TODAY || !inMode(e) || !state.genres[e.genre]) return;
       var k = venueKey(e);
       if (!k) return;
       counts[k] = (counts[k] || 0) + 1;
       names[k] = venueLabel(e);
+      alt[k] = (alt[k] || '') + ' ' + (e.venue || '') + ' ' + (e.wvenue || '');
     });
     var keys = Object.keys(counts);
-    if (state.venue && !counts[state.venue]) {
-      keys.push(state.venue);
-      counts[state.venue] = EVENTS.filter(function (e) { return e.end >= TODAY && inMode(e) && state.genres[e.genre] && atVenue(e); }).length;
-      names[state.venue] = venueTitle(state.venue);
-    }
+    venueKeys().forEach(function (k) {
+      if (counts[k]) return;
+      keys.push(k);
+      counts[k] = EVENTS.filter(function (e) { return e.end >= TODAY && inMode(e) && state.genres[e.genre] && (k.indexOf('major:') === 0 ? venueRank(e) === +k.slice(6) : venueKey(e) === k); }).length;
+      names[k] = venueTitle(k);
+    });
     var rank = function (k) { return k.indexOf('major:') === 0 ? +k.slice(6) - 0.5 : venueRank({ venue: k, wvenue: names[k] }); };
-    var major = keys.filter(function (k) { return rank(k) < MAJOR_VENUES.length; }).sort(function (a, b) { return rank(a) - rank(b) || counts[b] - counts[a]; });
-    var rest = keys.filter(function (k) { return rank(k) >= MAJOR_VENUES.length; }).sort(function (a, b) { return counts[b] - counts[a] || (names[a] < names[b] ? -1 : 1); });
-    var opt = function (k) { return '<option value="' + esc(k) + '">' + esc(names[k]) + ' (' + counts[k] + ')</option>'; };
-    sel.innerHTML = '<option value="">모든 공연장</option>' +
-      (major.length ? '<optgroup label="주요 공연장 · 괄호는 예정 공연 수">' + major.map(opt).join('') + '</optgroup>' : '') +
-      (rest.length ? '<optgroup label="그 외 공연장 (공연 많은 순)">' + rest.map(opt).join('') + '</optgroup>' : '');
-    sel.value = state.venue;
-    sel.classList.toggle('on', !!state.venue);
+    VENUE_OPTS = keys.map(function (k) {
+      return { k: k, name: names[k], n: counts[k], major: rank(k) < MAJOR_VENUES.length, rank: rank(k), find: norm(names[k] + (alt[k] || '')) };
+    }).sort(function (a, b) {
+      if (a.major !== b.major) return a.major ? -1 : 1;
+      return a.major ? (a.rank - b.rank || b.n - a.n) : (b.n - a.n || (a.name < b.name ? -1 : 1));
+    });
+    var chosen = venueKeys();
+    $('venueBtn').textContent = chosen.length ? venuesTitle() : '모든 공연장';
+    $('venueBtn').classList.toggle('on', chosen.length > 0);
+    $('venueBtn').title = chosen.length ? chosen.map(venueTitle).join(', ') : '공연장 선택 (여러 곳 가능)';
+    // the open list is left as it is, so ticked boxes don't jump; it re-sorts on the next opening or search
+  }
+  function renderVenueList(resetScroll) {
+    var q = norm($('vq').value), chosen = venueKeys(), on = {};
+    chosen.forEach(function (k) { on[k] = 1; });
+    var opt = function (o) {
+      return '<label class="vopt"><input type="checkbox" value="' + esc(o.k) + '"' + (on[o.k] ? ' checked' : '') + '>' +
+        '<span class="nm">' + esc(o.name) + '</span><span class="n">' + o.n + '</span></label>';
+    };
+    var list = q ? VENUE_OPTS.filter(function (o) { return o.find.indexOf(q) >= 0; }) : VENUE_OPTS;
+    var picked = list.filter(function (o) { return on[o.k]; });
+    var major = list.filter(function (o) { return !on[o.k] && o.major; });
+    var rest = list.filter(function (o) { return !on[o.k] && !o.major; });
+    var html = (picked.length ? '<h6>선택한 공연장</h6>' + picked.map(opt).join('') : '') +
+      (major.length ? '<h6>주요 공연장 · 숫자는 예정 공연 수</h6>' + major.map(opt).join('') : '') +
+      (rest.length ? '<h6>그 외 공연장 (공연 많은 순)</h6>' + rest.map(opt).join('') : '');
+    $('vlist').innerHTML = html || '<p class="vempty">찾는 공연장이 없어요.</p>';
+    if (resetScroll) $('vlist').scrollTop = 0;
+    $('vcount').textContent = chosen.length ? chosen.length + '곳 선택' : '여러 곳을 고를 수 있어요';
+  }
+  function openVenues(open) {
+    $('vpop').hidden = !open;
+    $('venueBtn').setAttribute('aria-expanded', String(open));
+    if (open) { $('vq').value = ''; renderVenueList(true); if (window.innerWidth > 700) $('vq').focus(); }
+  }
+  $('venueBtn').addEventListener('click', function (e) { e.stopPropagation(); openVenues($('vpop').hidden); });
+  $('vpop').addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', function () { if (!$('vpop').hidden) openVenues(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('vpop').hidden) openVenues(false); });
+  $('vq').addEventListener('input', function () { renderVenueList(true); });
+  $('vdone').addEventListener('click', function () { openVenues(false); });
+  $('vclear').addEventListener('click', function () { setVenue('', true); renderVenueList(false); });
+  $('vlist').addEventListener('change', function (e) {
+    var box = e.target.closest('input[type=checkbox]');
+    if (!box) return;
+    toggleVenue(box.value, box.checked);
+    $('vcount').textContent = venueKeys().length ? venueKeys().length + '곳 선택' : '여러 곳을 고를 수 있어요';
+  });
+  // add or remove one venue, keeping the others
+  function toggleVenue(k, on) {
+    var keys = venueKeys().filter(function (x) { return x !== k; });
+    if (on) keys.push(k);
+    setVenue(keys.join('|'), true);
   }
   function leaveStats() { if (state.stats) { state.stats = false; syncStatsBtn(); } }
-  function setVenue(v) {
+  // quiet: called from the picker, so the page doesn't scroll away from it
+  function setVenue(v, quiet) {
     var was = state.m;
     state.venue = v;
     if (state.week) { state.week = null; syncWeekBtn(); }
     state.selected = null;
     if (v) jumpToSearch();
     render(state.m !== was);
-    if (v) window.scrollTo({ top: Math.max(0, document.querySelector('.cal').getBoundingClientRect().top + window.scrollY - 12), behavior: 'smooth' });
+    if (v && !quiet) window.scrollTo({ top: Math.max(0, document.querySelector('.cal').getBoundingClientRect().top + window.scrollY - 12), behavior: 'smooth' });
   }
-  $('venue').addEventListener('change', function (e) { setVenue(e.target.value); });
   panelEl.addEventListener('click', function (e) {
     var b = e.target.closest('[data-venue]');
     if (b && b.dataset.venue) { leaveStats(); setVenue(b.dataset.venue); return; }
@@ -2282,9 +2370,12 @@ footer p { margin: 0 0 6px; }
     if (!state.q && !state.venue) { el.hidden = true; el.innerHTML = ''; return; }
     var list = searchMonths();
     el.hidden = false;
-    // the chosen venue as a chip; ✕ clears it
-    var chip = state.venue ? '<button type="button" class="vchip" data-clearvenue="1" title="공연장 선택 해제" aria-label="' + esc(venueTitle(state.venue)) + ' 선택 해제">' +
-      esc(venueTitle(state.venue)) + '<span aria-hidden="true">✕</span></button>' : '';
+    // each chosen venue as a chip; ✕ removes that one
+    var vk = venueKeys();
+    var chip = vk.map(function (k) {
+      return '<button type="button" class="vchip" data-rmvenue="' + esc(k) + '" title="이 공연장 빼기" aria-label="' + esc(venueTitle(k)) + ' 선택 해제">' +
+        esc(venueTitle(k)) + '<span aria-hidden="true">✕</span></button>';
+    }).join('') + (vk.length > 1 ? '<button type="button" class="vchips-all" data-clearvenue="1">모두 해제</button>' : '');
     if (!list.length) { el.innerHTML = chip + '<b>' + (state.q ? '검색 결과가 없어요.' : '이 공연장에는 보여줄 일정이 없어요.') + '</b> 꺼 둔 장르나 지역 필터가 있는지 확인해 보세요.'; return; }
     var shown = list.length > 12 ? list.filter(function (x) { return x.m >= todayM; }).slice(0, 12) : list;
     if (!shown.length) shown = list.slice(-12);
@@ -2297,6 +2388,8 @@ footer p { margin: 0 0 6px; }
   }
   $('qhint').addEventListener('click', function (e) {
     if (e.target.closest('[data-clearvenue]')) { setVenue(''); return; }
+    var rm = e.target.closest('[data-rmvenue]');
+    if (rm) { toggleVenue(rm.dataset.rmvenue, false); return; }
     var b = e.target.closest('[data-qm]');
     if (!b) return;
     state.m = +b.dataset.qm;
